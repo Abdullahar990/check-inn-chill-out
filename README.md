@@ -4,6 +4,8 @@ A hotel booking demo built with Next.js (App Router) and Supabase. The hotels ar
 
 Live: https://abdullah-check-inn.vercel.app
 
+![List of made-up hotels with photos and prices](public/og.png)
+
 ## What you can do
 
 - Browse and filter hotels without an account.
