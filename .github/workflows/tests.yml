@@ -1,4 +1,4 @@
-# glass-kit CI 1.1.0. Master copy: ui-kit/ci/tests.yml. Set the values under env and remove the
+# glass-kit CI 1.2.0. Master copy: ui-kit/ci/tests.yml. Set the values under env and remove the
 # supabase steps in apps that have no database.
 name: Tests
 on:
@@ -65,8 +65,11 @@ jobs:
           path: |
             playwright-report
             test-results
-            tests/e2e/screens
           retention-days: 14
+      # Only the pictures, so a person can look at new ones without downloading the traces.
+      - if: ${{ !cancelled() && matrix.engine == 'chromium' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "screens-${{ matrix.size }}", path: tests/e2e/screens, if-no-files-found: ignore, retention-days: 14 }
   speed:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

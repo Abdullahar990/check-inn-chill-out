@@ -33,7 +33,7 @@ a.btn { text-decoration: none; }
 .account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top .btn[aria-current] { background: var(--glass-press); }
 .top .btn-primary { flex: none; }
-.menu select { min-height: 44px; max-width: 62%; padding: 0 10px; border: 0; border-radius: var(--r-control); background: var(--glass-press); font-weight: 500; }
+.menu select { min-height: 44px; max-width: 62%; padding: 0 40px 0 14px; border: 0; border-radius: var(--r-control); background-color: var(--glass-press); font-weight: 500; }
 .menu a.row { text-decoration: none; }
 .menu a.row:hover { background: var(--glass-press); }
 .menu option { background: var(--surface); color: var(--ink); }
@@ -108,7 +108,8 @@ a.card:active { transform: scale(.985); }
 
 /* Fields: solid on pages, a plain tint inside sheets */
 .field, .fields label { display: grid; gap: 6px; min-width: 0; font-size: .9rem; font-weight: 600; }
-.field input, .field select, .fields input { width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); font-size: 1.04rem; font-weight: 500; }
+.field input, .field select, .fields input { width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-control); background-color: var(--surface); font-size: 1.04rem; font-weight: 500; }
+.field select, .fields select { padding-right: 40px; }
 .field input::placeholder { color: var(--ink-2); opacity: 1; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 10px; }
 
