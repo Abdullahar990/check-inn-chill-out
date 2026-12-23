@@ -26,11 +26,11 @@ function Trip({ booking, onCancel }) {
         openSheet(href);
     };
     return (
-        <li className="card">
+        <li className="row-card trip">
             <span className="card-photo">
-                <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 679px) 100vw, (max-width: 959px) 50vw, (max-width: 1239px) 33vw, 282px" />
+                <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 760px) 100vw, 320px" />
             </span>
-            <div className="card-body single">
+            <div className="row-body">
                 <h2><a href={href} onClick={open}>{hotel.name}</a></h2>
                 <span className="place">{cityOf(hotel)}, room {booking.rooms.number}</span>
                 <span>{plainStay(booking.check_in, booking.check_out)}</span>
@@ -80,7 +80,7 @@ function Bookings() {
                     <Link className="btn btn-primary" href="/">Browse hotels</Link>
                 </Note>
             )}
-            <ul className="grid">
+            <ul className="row-list">
                 {result.data.map((booking) => <Trip key={booking.id} booking={booking} onCancel={() => setCancelling(booking)} />)}
             </ul>
             {cancelling && (

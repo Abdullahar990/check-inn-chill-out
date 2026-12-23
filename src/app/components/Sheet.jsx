@@ -19,7 +19,8 @@ export default function Sheet({ title, onClose, children }) {
         const opener = document.activeElement;
         dialog.showModal();
         // React's autoFocus runs before the dialog is open, so it is done here.
-        (dialog.querySelector('[data-focus]') ?? dialog.querySelector('button')).focus();
+        // On the title, so a screen reader says where you are and no button gets a ring after a click.
+        (dialog.querySelector('[data-focus]') ?? dialog.querySelector('h2')).focus();
         return () => {
             dialog.close();
             if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -29,7 +30,7 @@ export default function Sheet({ title, onClose, children }) {
     // A new step (hotel to confirm) removes the button that had focus.
     useEffect(() => {
         const dialog = ref.current;
-        if (!dialog.contains(document.activeElement)) dialog.querySelector('button').focus();
+        if (!dialog.contains(document.activeElement)) dialog.querySelector('h2').focus();
     }, [title]);
 
     return (
@@ -39,7 +40,7 @@ export default function Sheet({ title, onClose, children }) {
             onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
             <div className="sheet-scroll">
                 <div className="sheet-head">
-                    <h2 id={titleId}>{title}</h2>
+                    <h2 id={titleId} tabIndex={-1}>{title}</h2>
                     <button type="button" className="icon-btn" aria-label="Close" onClick={close}><X className="icon" aria-hidden="true" /></button>
                 </div>
                 {children}

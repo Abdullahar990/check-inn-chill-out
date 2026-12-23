@@ -11,7 +11,7 @@ const trip = async (page, db) => {
   await page.goto(`/Payment?id=100&in=${d.in}&out=${d.out}`);
   await sheet(page).getByRole('button', { name: /Confirm/ }).click();
   await expect(page).toHaveURL('/UserInfo');
-  await expect(page.locator('.grid .card')).toBeVisible();
+  await expect(page.locator('.trip')).toBeVisible();
   await expect(page.locator('.toast')).toHaveAttribute('hidden', '', { timeout: 6000 });
 };
 const owner = async (page, db) => {

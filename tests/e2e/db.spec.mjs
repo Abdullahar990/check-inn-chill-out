@@ -33,7 +33,7 @@ test.describe('@db', () => {
     await sheet(page).getByRole('button', { name: 'Reserve' }).click();
     await sheet(page).getByRole('button', { name: /Confirm/ }).click();
     await expect(page).toHaveURL('/UserInfo');
-    const trip = page.locator('.grid .card');
+    const trip = page.locator('.trip');
     await expect(trip).toContainText('Confirmed');
     await trip.getByRole('button', { name: 'Cancel booking' }).click();
     await sheet(page).getByRole('button', { name: 'Cancel booking' }).click();

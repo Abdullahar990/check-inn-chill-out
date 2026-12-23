@@ -1,7 +1,7 @@
 import { expect, card, loaded, sheet, start, stay, test } from './fixtures.mjs';
 
 // The browser logs every failed request; these tests make them on purpose.
-test.use({ allow: /Failed to load resource|^(400|401|503) http|access control|NetworkError|ERR_FAILED/i });
+test.use({ allow: /Failed to load resource|^(400|401|503) http|access control|NetworkError|ERR_FAILED|Cross-Origin Request Blocked/i });
 
 test('bad input is refused with a reason', async ({ page }) => {
   await page.goto('/signup');

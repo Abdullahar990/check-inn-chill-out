@@ -1,8 +1,6 @@
-/* glass-kit tests 1.0.1. Master copy: ui-kit/tests/checks.mjs
-   1.0.1: wait for colours to come back between backdrops; with a transition on them (reduced motion
-          sets 1ms on everything) the next read got "transparent" and reported 1.00. Fields are measured where
-          their text is, not over their border, corners or the date picker icon. Every check first waits for
-          running animations to end. */
+/* glass-kit tests 1.0.2. Master copy: ui-kit/tests/checks.mjs
+   Fields are measured where their text is, not over their border, corners or the date picker icon.
+   Every check first waits for running animations and transitions to end. */
 import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -144,11 +142,8 @@ export async function expectGlassContrast(page, selector, minimum = 4.5) {
         return { text: t.text, ratio: ratios[Math.floor(ratios.length * .02)] }; // ignore the worst 2%: edges of round shapes
       }).filter(Boolean);
     }, { png: shot, list: texts });
-    await page.evaluate(async () => {
-      document.querySelectorAll('[data-contrast-backdrop]').forEach((e) => e.remove());
-      getComputedStyle(document.body).color; // start any transition back, then wait it out
-      await new Promise((done) => setTimeout(done, 50));
-    });
+    await page.evaluate(() => document.querySelectorAll('[data-contrast-backdrop]').forEach((e) => e.remove()));
+    await settle(page);
     expect(measured.length, `${selector} has text to measure`).toBeGreaterThan(0);
     for (const m of measured) if (m.ratio < minimum) failures.push(`${name}: "${m.text}" ${m.ratio.toFixed(2)}`);
   }

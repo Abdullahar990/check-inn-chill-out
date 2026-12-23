@@ -66,13 +66,16 @@ test('a focus ring shows on the close button for the keyboard, not for a pointer
   await loaded(page);
   const close = sheet(page).getByRole('button', { name: 'Close' });
   const ringed = () => close.evaluate((el) => el === document.activeElement && el.matches(':focus-visible'));
+  const title = sheet(page).getByRole('heading', { name: 'Paulista Rooms' });
   await card(page, 'Paulista Rooms').click();
-  await expect(close).toBeFocused();
+  await expect(title).toBeFocused();
   expect(await ringed()).toBe(false);
   await close.click();
   await expect(sheet(page)).toBeHidden();
   await card(page, 'Paulista Rooms').focus();
   await page.keyboard.press('Enter');
+  await expect(title).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   expect(await ringed()).toBe(true);
 });
@@ -103,7 +106,7 @@ async function book(page) {
   await sheet(page).getByRole('button', { name: 'Reserve' }).click();
   await sheet(page).getByRole('button', { name: /Confirm/ }).click();
   await expect(page).toHaveURL('/UserInfo');
-  await expect(page.locator('.grid .card')).toContainText('Confirmed');
+  await expect(page.locator('.trip')).toContainText('Confirmed');
 }
 const solid = (page) => page.getByRole('banner').evaluate((el) => {
   const s = getComputedStyle(el);

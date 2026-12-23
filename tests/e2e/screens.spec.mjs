@@ -36,7 +36,7 @@ for (const colorScheme of ['light', 'dark']) {
       await start(page);
       db.book(db.profiles.keys().next().value, 2, '2027-01-20', '2027-01-22');
       await page.goto('/UserInfo');
-      await expect(page.locator('.grid .card')).toBeVisible();
+      await expect(page.locator('.trip')).toBeVisible();
       await shot(page, `trips-${colorScheme}`);
       await page.goto('/EditInfo');
       await expect(page.getByLabel('Username')).toBeVisible();

@@ -25,12 +25,12 @@ test('guest: search, city, hotel, dates, reserve, start demo, confirm, trips, ca
   await sheet(page).getByRole('button', { name: 'Reserve' }).click();
   await expect(page).toHaveURL(/\/Payment\?id=2/);
   await expect(sheet(page)).toContainText('Simulated payment. No card details are asked for or stored.');
-  await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(sheet(page).getByRole('heading').first()).toBeFocused();
   await sheet(page).getByRole('button', { name: 'Confirm booking (no payment)' }).click();
 
   await expect(page).toHaveURL('/UserInfo');
   await expect(page.locator('.toast')).toHaveText('Booked. It is in your trips.');
-  const trip = page.locator('.grid .card');
+  const trip = page.locator('.trip');
   await expect(trip).toContainText('Confirmed');
   await trip.getByRole('button', { name: 'Cancel booking' }).click();
   await sheet(page).getByRole('button', { name: 'Keep it' }).click();
