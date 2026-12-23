@@ -21,6 +21,8 @@ a.btn { text-decoration: none; }
 .links a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
 
 .demo-banner { text-wrap: balance; padding: 6px 16px; background: #0b2233; color: #fff; text-align: center; font-size: .82rem; line-height: 1.4; }
+/* The same number of lines in every font, so nothing moves when the web font arrives. */
+@media (max-width: 479px) { .demo-banner span { display: block; } }
 
 /* Top bar */
 /* The bar sits 12px inside the wrapper, so it sticks 14px from the top and ends at 70px. */
@@ -176,7 +178,14 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
   .row-card .card-photo { aspect-ratio: 16 / 9; min-height: 0; }
   .trip .btn { justify-self: stretch; }
 }
+/* Held from the top, at the height where it would end 24px above the photo's edge (the block is 460px, or 528px with
+   the dates in two rows). Held from the bottom it jumps when the rest of the form arrives after the first paint. */
+@media (max-width: 479px) {
+  .hero { --block: 460px; align-items: flex-start; padding-top: max(120px, calc(min(720px, 92svh - 100px) - var(--block) - 24px)); }
+  .hero .wrap > p:not(.hero-error) { min-height: 3lh; }
+}
 @media (max-width: 380px) {
+  .hero { --block: 528px; }
   .search label { grid-column: 1 / -1; }
   .top .brand { gap: 6px; padding: 0 4px 0 10px; }
   .top .btn { padding: 0 12px; font-size: .94rem; }

@@ -82,3 +82,23 @@ test('the city control keeps a gap under the top bar when scrolled', async ({ pa
     }
   }
 });
+
+// The page and its web font arrive late and in pieces, as on a slow connection.
+for (const width of [320, 390, 412]) {
+  test(`nothing on the first screen moves while the page loads, ${width}px`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium reports layout shifts');
+    const later = (ms) => async (route) => { await new Promise((done) => setTimeout(done, ms)); await route.continue(); };
+    await page.route('**/*.woff2', later(700));
+    await page.route('**/_next/static/**/*.js', later(300));
+    await page.addInitScript(() => {
+      window.moved = 0;
+      new PerformanceObserver((list) => { for (const e of list.getEntries()) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await page.setViewportSize({ width, height: 823 });
+    await page.goto('/');
+    await loaded(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.evaluate(() => window.moved)).toBeLessThan(0.02);
+  });
+}
