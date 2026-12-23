@@ -112,3 +112,11 @@ test('roles cannot be changed, and an owner sees stays at their own hotel', asyn
   assert.equal((await call(alice.token, 'GET', 'profiles')).data[0].role, 'guest');
   assert.equal((await call(owner.token, 'GET', 'bookings')).data[0].guest_name, 'Sample guest');
 });
+
+test('booking and hotel limits hold under parallel requests', async () => {
+  await Promise.all(Array.from({ length: 15 }, (_, i) => book(bob, hotels[3].id, 100 + i * 3, 101 + i * 3)));
+  assert.equal((await call(bob.token, 'GET', 'bookings?status=eq.confirmed')).data.length, 5);
+  const hotel = { name: 'Test Inn', location: 'Lahore, Pakistan', price_usd: 50, room_count: 1 };
+  await Promise.all(Array.from({ length: 15 }, () => call(owner2.token, 'POST', 'hotels', hotel)));
+  assert.equal((await call(owner2.token, 'GET', `hotels?owner_id=eq.${owner2.id}`)).data.length, 10);
+});
