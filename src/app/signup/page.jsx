@@ -11,13 +11,13 @@ import { nextPath } from '../../lib/nextPath';
 const Signup = () => {
     const { ready, profile, start, signOut } = useAuth();
     const router = useRouter();
-    const [username, setUsername] = useState('');
-    const [role, setRole] = useState('guest');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        // Read here instead of kept in state: React would reset fields that were filled before the page started.
+        const { username, role } = Object.fromEntries(new FormData(e.currentTarget));
         if (username.trim().length < 3) {
             setError('Username must be at least 3 characters.');
             return;
@@ -49,10 +49,10 @@ const Signup = () => {
                 <form className="panel" onSubmit={handleSubmit}>
                     {error && <ErrorNote>{error}</ErrorNote>}
                     <label className="field">Username
-                        <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="off" />
+                        <input name="username" type="text" required minLength={3} maxLength={40} autoComplete="off" />
                     </label>
                     <label className="field">Role
-                        <select value={role} onChange={(e) => setRole(e.target.value)}>
+                        <select name="role">
                             <option value="guest">Guest: book hotels</option>
                             <option value="owner">Owner: manage hotels</option>
                         </select>

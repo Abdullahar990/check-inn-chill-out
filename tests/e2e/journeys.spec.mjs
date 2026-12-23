@@ -84,3 +84,15 @@ test('change name, and the guest is kept out of owner pages', async ({ page }) =
   await expect(page.getByRole('banner')).toContainText('New Name');
   await expect(page.getByText('No trips yet')).toBeVisible();
 });
+
+test('a name and role chosen before the page has started are kept', async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/_next/static/**/*.js', async (route) => { await held; await route.continue(); });
+  await page.goto('/signup', { waitUntil: 'commit' });
+  await page.getByLabel('Username').fill('Early Owner');
+  await page.getByLabel('Role').selectOption('owner');
+  release();
+  await page.getByRole('button', { name: 'Start demo' }).click(); // enabled only once the page has started
+  await expect(page).toHaveURL('/owner');
+});
