@@ -16,38 +16,6 @@
     padding: 20px;
 }
 
-.userInfo {
-    display: flex;
-    align-items: center;
-}
-
-.userAvatar {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background-color: white;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin-right: 15px;
-}
-
-.avatarIcon {
-    color: #0095c8;
-}
-
-.userName {
-    font-size: 18px;
-    margin: 0;
-    color: white;
-}
-
-.userId {
-    font-size: 14px;
-    margin: 0;
-    color: #e0e0e0;
-}
-
 .saveButton {
     background-color: #2c5d7c;
     color: white;
@@ -123,74 +91,20 @@
     background-color: #f0f0f0;
 }
 
-.facilityOption.selected {
+.facilityOption:has(:checked) {
     background-color: #e6f7ff;
 }
 
 .checkbox {
     width: 20px;
     height: 20px;
-    border-radius: 50%;
-    border: 1px solid #aaa;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin-right: 10px;
-}
-
-.selected .checkbox {
-    background-color: #0097b2;
-    border-color: #0097b2;
-}
-
-.checkmark {
-    color: white;
-    font-size: 12px;
-    font-weight: bold;
+    margin: 0 10px 0 0;
+    accent-color: #00708a;
 }
 
 .facilityName {
     color: #333;
     font-size: 14px;
-}
-
-.uploadContainer {
-    width: 100%;
-}
-
-.uploadArea {
-    border: 2px dashed #bbb;
-    border-radius: 6px;
-    padding: 40px 20px;
-    text-align: center;
-    background-color: white;
-    cursor: pointer;
-    color: #888;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    transition: border-color 0.3s;
-}
-
-.uploadArea:hover {
-    border-color: #0097b2;
-}
-
-.fileInput {
-    display: none;
-}
-
-.thumbnailPreview {
-    position: relative;
-    margin-bottom: 15px;
-}
-
-.thumbnailImage {
-    width: 100%;
-    max-height: 200px;
-    object-fit: cover;
-    border-radius: 6px;
 }
 
 .imagesGrid {
@@ -205,29 +119,32 @@
 }
 
 .previewImage {
+    display: block;
     width: 100%;
     height: 120px;
     object-fit: cover;
     border-radius: 6px;
 }
 
-.removeButton {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    background-color: rgba(255, 0, 0, 0.7);
-    color: white;
+fieldset.formGroup {
     border: none;
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    cursor: pointer;
-    font-size: 12px;
+    padding: 0;
+    margin-inline: 0;
+    min-width: 0;
 }
 
-.removeButton:hover {
-    background-color: rgba(255, 0, 0, 0.9);
+.formContainer a {
+    color: white;
+}
+
+@media (max-width: 600px) {
+    .header {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .facilitiesGrid,
+    .imagesGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

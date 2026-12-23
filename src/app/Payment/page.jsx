@@ -1,85 +1,82 @@
 "use client";
-import React, { useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import styles from '../CSS/payment.module.css';
 import Navbar from '../components/Navbar';
+import Gate from '../components/Gate';
+import { supabase, errorText } from '../../lib/supabase';
+import { ASLEEP_NOTE, loadHotels } from '../../lib/hotels';
+import { useLoad } from '../../lib/useLoad';
+import { nights, stayError, totalPrice } from '../../lib/dates';
 
-const Payment = () => {
-    const [email, setEmail] = useState('');
-    const [cardNumber, setCardNumber] = useState('');
-    const [expiration, setExpiration] = useState('');
-    const [cvc, setCvc] = useState('');
-    const [country, setCountry] = useState('Hong Kong SAR China');
+function Summary() {
+    const params = useSearchParams();
+    const router = useRouter();
+    const id = params.get('id') ?? '';
+    const checkIn = params.get('in') ?? '';
+    const checkOut = params.get('out') ?? '';
+    const load = useCallback(() => loadHotels(id), [id]);
+    const [result] = useLoad(load);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        // Handle form submission
-        console.log('Payment submitted');
+    if (!result) return <p className="note" role="status">Loading...</p>;
+    if (result.failed) return <p className="note" role="alert">The hotel could not be loaded. Reload the page to try again.</p>;
+    const hotel = result.hotels[0];
+    const invalid = stayError(checkIn, checkOut);
+    if (!hotel || invalid) {
+        return <p className="note">{hotel ? invalid : 'Hotel not found.'} <Link href={hotel ? `/Details?id=${hotel.id}` : '/'}>Go back</Link></p>;
+    }
+
+    const confirmBooking = async () => {
+        setBusy(true);
+        setError('');
+        const { error: failed } = await supabase.rpc('book_hotel', { p_hotel: hotel.id, p_in: checkIn, p_out: checkOut });
+        if (failed) {
+            setError(errorText(failed));
+            setBusy(false);
+            return;
+        }
+        router.push('/UserInfo');
     };
 
     return (
+        <div className={styles.formInnerContainer}>
+            <dl className={styles.summary}>
+                <dt>Hotel</dt><dd>{hotel.name}, {hotel.location}</dd>
+                <dt>Check-in</dt><dd>{checkIn}</dd>
+                <dt>Check-out</dt><dd>{checkOut}</dd>
+                <dt>Nights</dt><dd>{nights(checkIn, checkOut)}</dd>
+                <dt>Total</dt><dd>${totalPrice(hotel.price_usd, checkIn, checkOut)}</dd>
+            </dl>
+            <p className="note">Simulated payment. No card details are asked for or stored.</p>
+            {result.asleep && <p className="note" role="status">{ASLEEP_NOTE}</p>}
+            {error && <p className="note" role="alert">{error}</p>}
+            <button type="button" className={styles.doneButton} onClick={confirmBooking} disabled={busy || result.asleep}>
+                {busy ? 'Booking...' : 'Confirm booking (no payment)'}
+            </button>
+            <p><Link href={`/Details?id=${hotel.id}&in=${checkIn}&out=${checkOut}`}>Change dates</Link></p>
+        </div>
+    );
+}
+
+export default function Payment() {
+    return (
         <>
-                <Navbar />
-            <div className={styles.container}>
+            <Navbar />
+            <main className={styles.container}>
                 <div className={styles.paymentContainer}>
-                    <h1 className={styles.title}>Payment Details</h1>
-
+                    <h1 className={styles.title}>Confirm your stay</h1>
                     <div className={styles.formContainer}>
-                        <div className={styles.formInnerContainer}>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="email" className={styles.formLabel}>Email</label>
-                                <input type="email" id="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} className={styles.input} />
-                            </div>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="cardNumber" className={styles.formLabel}>Card number</label>
-                                <div className={styles.cardNumberContainer}>
-                                    <input type="text" id="cardNumber" placeholder="1234 1234 1234 1234" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} className={styles.input} />
-                                    <div className={styles.cardIcons}>
-                                        <img src="/visa.png" alt="Visa" className={styles.cardIcon} />
-                                        <img src="/mastercard.png" alt="Mastercard" className={styles.cardIcon} />
-                                        <img src="/amex.png" alt="American Express" className={styles.cardIcon} />
-                                        <img src="/discover.png" alt="Discover" className={styles.cardIcon} />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className={styles.formRow}>
-                                <div className={styles.formGroupHalf}>
-                                    <label htmlFor="expiration" className={styles.formLabel}>Expiration</label>
-                                    <input type="text" id="expiration" placeholder="MM/YY" value={expiration} onChange={(e) => setExpiration(e.target.value)} className={styles.input} />
-                                </div>
-
-                                <div className={styles.formGroupHalf}>
-                                    <label htmlFor="cvc" className={styles.formLabel}>CVC</label>
-                                    <div className={styles.cvcContainer}>
-                                        <input type="text" id="cvc" placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value)} className={styles.input} />
-                                        <button className={styles.cvcHelp}>?</button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className={styles.formGroup}>
-                                <label htmlFor="country" className={styles.formLabel}>Country</label>
-                                <div className={styles.selectContainer}>
-                                    <select id="country" value={country} onChange={(e) => setCountry(e.target.value)} className={styles.select}>
-                                        <option value="Hong Kong SAR China">Hong Kong SAR China</option>
-                                        <option value="United States">United States</option>
-                                        <option value="Canada">Canada</option>
-                                        <option value="United Kingdom">United Kingdom</option>
-                                        {/* Add more countries as needed */}
-                                    </select>
-                                    <div className={styles.selectArrow}>▼</div>
-                                </div>
-                            </div>
-
-                            <button type="submit" className={styles.doneButton} onClick={handleSubmit}>
-                                Done
-                            </button>
-                        </div>
+                        <Gate>
+                            <Suspense>
+                                <Summary />
+                            </Suspense>
+                        </Gate>
                     </div>
                 </div>
-            </div>
+            </main>
         </>
     );
-};
-
-export default Payment;
+}

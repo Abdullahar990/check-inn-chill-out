@@ -1,175 +1,118 @@
 "use client";
-import React, { useState } from 'react';
-import styles from '../CSS/addhotel.module.css';
-import { Upload } from 'lucide-react';
+import { useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import styles from '../CSS/addhotel.module.css';
 import Userdetails from '../components/Userdetails';
+import Gate from '../components/Gate';
+import { supabase, errorText } from '../../lib/supabase';
 
+const CATEGORIES = ['house', 'beach', 'pool', 'hiking', 'landmark', 'deals', 'food', 'bed'];
+const FACILITIES = ['wifi', 'spa', 'food', 'telephone', 'gym', 'kitchen'];
+const PHOTOS = ['/Capetown.png', '/Saopaulo.png', '/Paris.png', '/pool-night.png'];
 
-const Hotel = () => {
+function HotelForm() {
     const router = useRouter();
-    const [hotelData, setHotelData] = useState({
-        hotelName: '',
-        location: '',
-        price: '',
-        rooms: '',
-        facilities: {
-            wifi: false,
-            spa: false,
-            food: false,
-            telephone: false,
-            gym: false,
-            kitchen: false
-        },
-        thumbnailImage: null,
-        hotelImages: []
-    });
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
 
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setHotelData({
-            ...hotelData,
-            [name]: value
+    const save = async (e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        setBusy(true);
+        const { error: failed } = await supabase.from('hotels').insert({
+            name: form.get('name').trim(),
+            location: form.get('location').trim(),
+            category: form.get('category'),
+            price_usd: Number(form.get('price')),
+            room_count: Number(form.get('rooms')),
+            facilities: form.getAll('facilities'),
+            image: form.get('image'),
         });
-    };
-
-    const handleFacilityChange = (facility) => {
-        setHotelData({
-            ...hotelData,
-            facilities: {
-                ...hotelData.facilities,
-                [facility]: !hotelData.facilities[facility]
-            }
-        });
-    };
-
-    const handleThumbnailUpload = (e) => {
-        if (e.target.files && e.target.files[0]) {
-            setHotelData({
-                ...hotelData,
-                thumbnailImage: URL.createObjectURL(e.target.files[0])
-            });
+        if (failed) {
+            setError(errorText(failed));
+            setBusy(false);
+            return;
         }
-    };
-
-    const handleImagesUpload = (e) => {
-        if (e.target.files) {
-            const newImages = Array.from(e.target.files).map(file => URL.createObjectURL(file));
-            setHotelData({
-                ...hotelData,
-                hotelImages: [...hotelData.hotelImages, ...newImages]
-            });
-        }
-    };
-
-    const removeImage = (index) => {
-        const updatedImages = [...hotelData.hotelImages];
-        updatedImages.splice(index, 1);
-        setHotelData({
-            ...hotelData,
-            hotelImages: updatedImages
-        });
-    };
-
-    const handleSave = () => {
-        console.log("Saving hotel data:", hotelData);
-        // Here you would typically send the data to an API
-        alert("Hotel information saved successfully!");
+        router.push('/owner');
     };
 
     return (
-        <div className={styles.container}>
+        <form onSubmit={save}>
             <div className={styles.header}>
                 <Userdetails />
-                <button onClick={() => { handleSave(); router.push("owner"); }} className={styles.saveButton} >
+                <button type="submit" disabled={busy} className={styles.saveButton}>
                     Save Info
-                    <svg className={styles.downloadIcon} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <svg aria-hidden="true" className={styles.downloadIcon} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </button>
             </div>
 
             <div className={styles.formContainer}>
-                <h2 className={styles.formTitle}>Add Hotel Info</h2>
+                <h1 className={styles.formTitle}>Add Hotel Info</h1>
+                <p>Hotels you add are visible only to this demo account.</p>
+                {error && <p className="note" role="alert">{error}</p>}
 
                 <div className={styles.formGroup}>
-                    <label className={styles.label}>Hotel Name</label>
-                    <input type="text" name="hotelName" value={hotelData.hotelName} onChange={handleInputChange} className={styles.input} placeholder="Enter hotel name" />
+                    <label className={styles.label} htmlFor="name">Hotel Name</label>
+                    <input id="name" name="name" className={styles.input} placeholder="Enter hotel name" required minLength={3} maxLength={80} />
+                </div>
+                <div className={styles.formGroup}>
+                    <label className={styles.label} htmlFor="location">Location</label>
+                    <input id="location" name="location" className={styles.input} placeholder="Enter hotel location" required minLength={3} maxLength={80} />
+                </div>
+                <div className={styles.formGroup}>
+                    <label className={styles.label} htmlFor="category">Category</label>
+                    <select id="category" name="category" className={styles.input}>
+                        {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                </div>
+                <div className={styles.formGroup}>
+                    <label className={styles.label} htmlFor="price">Price per night (USD)</label>
+                    <input id="price" name="price" type="number" className={styles.input} placeholder="Enter price per night" required min={1} max={10000} step={1} />
+                </div>
+                <div className={styles.formGroup}>
+                    <label className={styles.label} htmlFor="rooms">Rooms</label>
+                    <input id="rooms" name="rooms" type="number" className={styles.input} placeholder="Number of rooms available" required min={1} max={50} step={1} />
                 </div>
 
-                <div className={styles.formGroup}>
-                    <label className={styles.label}>Location</label>
-                    <input type="text" name="location" value={hotelData.location} onChange={handleInputChange} className={styles.input} placeholder="Enter hotel location" />
-                </div>
-
-                <div className={styles.formGroup}>
-                    <label className={styles.label}>Price</label>
-                    <input type="text" name="price" value={hotelData.price} onChange={handleInputChange} className={styles.input} placeholder="Enter price per night" />
-                </div>
-
-                <div className={styles.formGroup}>
-                    <label className={styles.label}>Rooms</label>
-                    <input type="number" name="rooms" value={hotelData.rooms} onChange={handleInputChange} className={styles.input} placeholder="Number of rooms available" />
-                </div>
-
-                <div className={styles.formGroup}>
-                    <label className={styles.label}>Facilities provided?</label>
+                <fieldset className={styles.formGroup}>
+                    <legend className={styles.label}>Facilities provided?</legend>
                     <div className={styles.facilitiesGrid}>
-                        {Object.entries(hotelData.facilities).map(([facility, isChecked]) => (
-                            <div key={facility} className={`${styles.facilityOption} ${isChecked ? styles.selected : ''}`} onClick={() => handleFacilityChange(facility)}>
-                                <div className={styles.checkbox}>
-                                    {isChecked && <span className={styles.checkmark}>✓</span>}
-                                </div>
-                                <span className={styles.facilityName}>
-                                    {facility.toUpperCase()}
-                                </span>
-                            </div>
+                        {FACILITIES.map((facility) => (
+                            <label key={facility} className={styles.facilityOption}>
+                                <input type="checkbox" name="facilities" value={facility} className={styles.checkbox} />
+                                <span className={styles.facilityName}>{facility.toUpperCase()}</span>
+                            </label>
                         ))}
                     </div>
-                </div>
+                </fieldset>
 
-                <div className={styles.formGroup}>
-                    <label className={styles.label}>Thumbnail Image</label>
-                    <div className={styles.uploadContainer}>
-                        {hotelData.thumbnailImage ? (
-                            <div className={styles.thumbnailPreview}>
-                                <img src={hotelData.thumbnailImage} alt="Thumbnail Preview" className={styles.thumbnailImage} />
-                                <button className={styles.removeButton} onClick={() => setHotelData({ ...hotelData, thumbnailImage: null })} > Remove </button>
-                            </div>
-                        ) : (
-                            <label className={styles.uploadArea}>
-                                <input type="file" accept="image/*" onChange={handleThumbnailUpload} className={styles.fileInput} />
-                                <Upload size={24} />
-                                <p>Click or drag file to this area to upload</p>
+                <fieldset className={styles.formGroup}>
+                    <legend className={styles.label}>Photo</legend>
+                    <div className={styles.imagesGrid}>
+                        {PHOTOS.map((src, i) => (
+                            <label key={src} className={styles.imagePreview}>
+                                <input type="radio" name="image" value={src} defaultChecked={i === 0} />
+                                <Image src={src} alt={`Demo photo ${i + 1}`} width={240} height={200} className={styles.previewImage} />
                             </label>
-                        )}
+                        ))}
                     </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                    <label className={styles.label}>Hotel Images</label>
-                    <div className={styles.uploadContainer}>
-                        <label className={styles.uploadArea}>
-                            <input type="file" accept="image/*" multipleonChange={handleImagesUpload} className={styles.fileInput} />
-                            <Upload size={24} />
-                            <p>Click or drag file to this area to upload</p>
-                        </label>
-                    </div>
-
-                    {hotelData.hotelImages.length > 0 && (
-                        <div className={styles.imagesGrid}>
-                            {hotelData.hotelImages.map((image, index) => (
-                                <div key={index} className={styles.imagePreview}>
-                                    <img src={image} alt={`Hotel Preview ${index + 1}`} className={styles.previewImage} />
-                                    <button className={styles.removeButton} onClick={() => removeImage(index)} > ✕ </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                </fieldset>
+                <p><Link href="/owner">Back to your hotels</Link></p>
             </div>
-        </div>
+        </form>
     );
-};
+}
 
-export default Hotel;
+export default function AddHotel() {
+    return (
+        <main className={styles.container}>
+            <Gate owner>
+                <HotelForm />
+            </Gate>
+        </main>
+    );
+}

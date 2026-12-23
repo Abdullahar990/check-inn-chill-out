@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "test:rls": "node --env-file=.env.local --test tests/rls.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
@@ -19,5 +20,8 @@
     "@eslint/eslintrc": "^3",
     "eslint": "^9",
     "eslint-config-next": "^16.5.3"
+  },
+  "engines": {
+    "node": "26.x"
   }
 }

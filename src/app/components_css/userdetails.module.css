@@ -19,16 +19,19 @@
 
 .userDetails {
     flex-grow: 1;
+    min-width: 0;
+    color: #0b2233;
 }
 
 .userName {
-    color: white;
+    color: #0b2233;
+    overflow-wrap: anywhere;
     font-size: 24px;
     margin: 0;
     font-weight: 600;
 }
 
 .userId {
-    color: #e5f2f7;
+    color: #0b2233;
     font-size: 14px;
 }

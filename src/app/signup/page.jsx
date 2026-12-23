@@ -1,137 +1,91 @@
-'use client'; 
+'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
-import styles from '../CSS/signup.module.css';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation';
+import styles from '../CSS/signup.module.css';
+import { useAuth } from '../components/AuthProvider';
+import { errorText } from '../../lib/supabase';
+
+// Only paths on this site, so ?next= cannot send a visitor elsewhere.
+const nextPath = (fallback) => {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (!next) return fallback;
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search : fallback;
+};
+
 const Signup = () => {
-    
-    const [formData, setFormData] = useState({
-        email: '',
-        username: '',
-        password: '',
-        confirmPassword: ''
-    });
-
-    const [errors, setErrors] = useState({});
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData({
-            ...formData,
-            [name]: value
-        });
-    };
-
-    const validateForm = () => {
-        const newErrors = {};
-        if (!formData.email) {
-            newErrors.email = 'Email is required';
-        } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-            newErrors.email = 'Email is invalid';
-        }
-        if (!formData.username) {
-            newErrors.username = 'Username is required';
-        } else if (formData.username.length < 3) {
-            newErrors.username = 'Username must be at least 3 characters';
-        }
-        if (!formData.password) {
-            newErrors.password = 'Password is required';
-        } else if (formData.password.length < 6) {
-            newErrors.password = 'Password must be at least 6 characters';
-        }
-        if (formData.password !== formData.confirmPassword) {
-            newErrors.confirmPassword = 'Passwords do not match';
-        }
-
-        return newErrors;
-    };
+    const { ready, profile, start, signOut } = useAuth();
+    const router = useRouter();
+    const [username, setUsername] = useState('');
+    const [role, setRole] = useState('guest');
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
-        const formErrors = validateForm();
-        if (Object.keys(formErrors).length > 0) {
-            setErrors(formErrors);
+        if (username.trim().length < 3) {
+            setError('Username must be at least 3 characters.');
             return;
         }
-
-        try {
-            const response = await fetch('/api/auth/signup', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    email: formData.email,
-                    username: formData.username,
-                    password: formData.password,
-                }),
-            });
-
-            if (response.ok) {
-                window.location.href = '/login';
-            } else {
-                const data = await response.json();
-                setErrors({ form: data.message || 'Signup failed. Please try again.' });
-            }
-        } catch (error) {
-            setErrors({ form: 'An error occurred. Please try again later.' });
-            console.error('Signup error:', error);
+        setBusy(true);
+        setError('');
+        const failed = await start(username.trim(), role);
+        if (failed) {
+            setError(errorText(failed));
+            setBusy(false);
+            return;
         }
+        router.push(nextPath(role === 'owner' ? '/owner' : '/'));
     };
-    const router = useRouter()
+
     return (
-        <div className={styles.container}>
+        <main className={styles.container}>
             <div className={styles.formCard}>
                 <div className={styles.logoContainer}>
                     <div className={styles.logo}>
-                        <Image src="/image.png" alt="Login Visual" width={180} height={180} />
+                        <Image src="/image.png" alt="Check INN, Chill Out logo" width={180} height={180} priority />
                     </div>
+                    <h1 className={styles.title}>Start a demo</h1>
                 </div>
 
-                <form onSubmit={handleSubmit}>
-                    {errors.form && (
-                        <div className={styles.formError}>
-                            {errors.form}
-                        </div>
-                    )}
-
-                    <div className={styles.formGroup}>
-                        <label htmlFor="email">Email</label>
-                        <input type="email" id="email" name="email" value={formData.email} onChange={handleChange} className={errors.email ? styles.inputError : ''} />
-                        {errors.email && <span className={styles.errorMessage}>{errors.email}</span>}
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label htmlFor="username">Username</label>
-                        <input type="text" id="username" name="username" value={formData.username} onChange={handleChange} className={errors.username ? styles.inputError : ''} />
-                        {errors.username && <span className={styles.errorMessage}>{errors.username}</span>}
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label htmlFor="password">Password</label>
-                        <input type="password" id="password" name="password" value={formData.password} onChange={handleChange} className={errors.password ? styles.inputError : ''} />
-                        {errors.password && <span className={styles.errorMessage}>{errors.password}</span>}
-                    </div>
-
-                    <div className={styles.formGroup}>
-                        <label htmlFor="confirmPassword">Confirm Password</label>
-                        <input type="password" id="confirmPassword" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} className={errors.confirmPassword ? styles.inputError : ''} />
-                        {errors.confirmPassword && <span className={styles.errorMessage}>{errors.confirmPassword}</span>}
-                    </div>
-
+                {profile && !busy ? (
                     <div className={styles.loginLink}>
-                        Already Have an Account <Link href="/login">Login</Link>
+                        <div>
+                            <p>You are signed in as {profile.username} ({profile.role}).</p>
+                            <p><Link href="/">Browse hotels</Link></p>
+                            <button type="button" className={styles.signupButton} onClick={signOut}>Sign out to start again</button>
+                        </div>
                     </div>
+                ) : (
+                    <form onSubmit={handleSubmit}>
+                        {error && <div className={styles.formError} role="alert">{error}</div>}
 
-                    <button type="submit" onClick={() => router.push('/login')} className={styles.signupButton}>
-                        Sign Up
-                    </button>
-                </form>
+                        <div className={styles.formGroup}>
+                            <label htmlFor="username">Username</label>
+                            <input type="text" id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="off" />
+                        </div>
+
+                        <div className={styles.formGroup}>
+                            <label htmlFor="role">Role</label>
+                            <select id="role" value={role} onChange={(e) => setRole(e.target.value)}>
+                                <option value="guest">Guest: book hotels</option>
+                                <option value="owner">Owner: manage hotels</option>
+                            </select>
+                        </div>
+
+                        <p className={styles.loginLink}>No email or password. This demo account is deleted after 24 hours.</p>
+
+                        <button type="submit" disabled={!ready || busy} className={styles.signupButton}>
+                            {busy ? 'Starting...' : 'Start demo'}
+                        </button>
+                        <p className={styles.loginLink}><Link href="/">Browse hotels without an account</Link></p>
+                    </form>
+                )}
             </div>
-        </div>
+        </main>
     );
 };
 

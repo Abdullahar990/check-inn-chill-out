@@ -1,10 +1,10 @@
 'use client';
-import React from 'react';
 import styles from '../components_css/Category_bar.module.css';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
-export default function Categorybar({ onCategoryClick }) {
+export default function Categorybar() {
     const categoryIcons = [
         { id: 1, name: 'bed', src: '/bed.png', alt: 'Accommodation' },
         { id: 2, name: 'landmark', src: '/landmark.png', alt: 'Landmarks' },
@@ -16,19 +16,21 @@ export default function Categorybar({ onCategoryClick }) {
         { id: 8, name: 'deals', src: '/deals.png', alt: 'Special Deals' }
     ];
 
-    const params = useParams();
-    const selectedCategory = params.categories;
+    const selectedCategory = useParams().categories;
     return (
-        <div className={styles.categoryBar}>
+        <nav className={styles.categoryBar} aria-label="Hotel categories">
             <div className={styles.categoryScroll}>
-                {categoryIcons.map((icon) => (
-                    <div key={icon.id} className={`${styles.categoryItem} ${selectedCategory === icon.name ? styles.active : ''}`} onClick={() => onCategoryClick(icon.name)}>
-                        <div className={styles.categoryImageContainer}>
+                {categoryIcons.map((icon) => {
+                    const active = selectedCategory === icon.name;
+                    return (
+                        // Choosing the active category again clears the filter.
+                        <Link key={icon.id} href={active ? '/' : `/home/${icon.name}`} title={icon.alt} aria-current={active ? 'page' : undefined}
+                            className={`${styles.categoryItem} ${active ? styles.active : ''}`}>
                             <Image src={icon.src} alt={icon.alt} width={24} height={24} className={styles.categoryIcon} />
-                        </div>
-                    </div>
-                ))}
+                        </Link>
+                    );
+                })}
             </div>
-        </div>
+        </nav>
     );
 }

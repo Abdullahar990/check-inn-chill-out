@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Check INN, Chill Out
 
-## Getting Started
+A hotel booking demo built with Next.js (App Router) and Supabase. The hotels are made up; there are no real bookings or payments.
 
-First, run the development server:
+Live: https://abdullah-check-inn.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What you can do
+
+- Browse and filter hotels without an account.
+- Start a demo account with a username: **guest** (book and cancel stays) or **owner** (add, edit and delete hotels, see the stays at them).
+
+## Run it
+
+Needs Node 26. Create `.env.local` with your Supabase project's values:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Apply `supabase/migrations/` to the project, expose the `checkinn` schema in the API settings and enable anonymous sign-ins. Then:
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Checks: `npm run lint`, `node --test tests/dates.test.mjs`, `npm run build`.
 
-## Learn More
+## Database
 
-To learn more about Next.js, take a look at the following resources:
+Everything is in the `checkinn` schema, with Row Level Security on every table.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Table | Holds |
+| --- | --- |
+| `profiles` | username and role of a demo account |
+| `hotels` | seeded public hotels, plus private hotels added by owners |
+| `rooms` | numbered rooms of each hotel |
+| `bookings` | stays, `confirmed` or `cancelled` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Booking goes through the `book_hotel` function. Double booking is blocked by a Postgres exclusion constraint: two confirmed stays cannot overlap in one room.
 
-## Deploy on Vercel
+## RLS tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`npm run test:rls` runs `tests/rls.test.mjs` against the project in `.env.local`, using only the public key. It creates four anonymous accounts per run, and Supabase limits anonymous sign-ins per IP address each hour.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Limits
+
+- Demo accounts and their data are deleted after 24 hours.
+- Payment is simulated; no card details are asked for.
+- No photo upload: hotels use one of four bundled images.
+- Hotels you add are visible only to your demo account.

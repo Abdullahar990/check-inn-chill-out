@@ -7,13 +7,15 @@
     flex: 1;
     text-align: center;
     padding: 15px 0;
-    color: white;
+    color: #0b2233;
+    text-decoration: none;
     font-size: 18px;
     font-weight: 500;
     cursor: pointer;
 }
 
 .activeTab {
+    color: white;
     background-color: #386680;
     border-radius: 12px;
 }
