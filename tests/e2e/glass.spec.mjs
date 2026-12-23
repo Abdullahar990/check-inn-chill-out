@@ -16,27 +16,41 @@ for (const colorScheme of ['light', 'dark']) {
     await expectGlassContrast(page, '.menu');
   });
 
-  test(`${colorScheme}: text keeps its contrast on every sheet and the toast`, async ({ page }) => {
-    // Keep the toast up while it is measured.
-    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 3200 ? 0 : later(f, ms, ...a)); });
+  // One test per sheet: they run at the same time, and a slow machine never has to do them all in one go.
+  const signedIn = async (page) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await start(page, { role: 'owner' });
+  };
+
+  test(`${colorScheme}: text keeps its contrast on the hotel sheet`, async ({ page }) => {
+    await signedIn(page);
     await page.goto(`/Details?id=2&in=${d.in}&out=${d.out}`);
     await expect(sheet(page)).toContainText('total');
     await expectGlassContrast(page, 'dialog.sheet');
-    await sheet(page).getByRole('button', { name: 'Reserve' }).click();
+  });
+
+  test(`${colorScheme}: text keeps its contrast on the confirm step and the toast`, async ({ page }) => {
+    // Keep the toast up while it is measured.
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 3200 ? 0 : later(f, ms, ...a)); });
+    await signedIn(page);
+    await page.goto(`/Payment?id=2&in=${d.in}&out=${d.out}`);
     await expect(sheet(page)).toContainText('Simulated payment');
     await expectGlassContrast(page, 'dialog.sheet');
     await sheet(page).getByRole('button', { name: /Confirm/ }).click();
     await expect(page.locator('.toast')).toHaveText('Booked. It is in your trips.'); // the hidden toast still counts as visible
     await expectGlassContrast(page, '.toast');
-    for (const [opener, path] of [['Cancel booking', '/UserInfo'], ['Add hotel', '/owner'], [/Edit/, '/owner'], [/Delete/, '/owner']]) {
+  });
+
+  for (const [name, opener, path] of [['add hotel', 'Add hotel', '/owner'], ['edit hotel', /Edit/, '/owner'], ['delete hotel', /Delete/, '/owner'], ['cancel booking', 'Cancel booking', '/UserInfo']]) {
+    test(`${colorScheme}: text keeps its contrast on the ${name} sheet`, async ({ page, db }) => {
+      await signedIn(page);
+      if (path === '/UserInfo') db.book([...db.profiles.keys()][0], 2, d.in, d.out);
       await page.goto(path);
       await page.getByRole('button', { name: opener }).first().click();
       await expect(sheet(page)).toBeVisible();
       await expectGlassContrast(page, 'dialog.sheet');
-    }
-  });
+    });
+  }
 }
 
 test('keyboard: hotel sheet holds focus, Esc returns it', async ({ page }) => {
