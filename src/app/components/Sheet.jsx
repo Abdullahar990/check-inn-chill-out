@@ -6,11 +6,20 @@ import { X } from 'lucide-react';
 export default function Sheet({ title, onClose, children }) {
     const ref = useRef(null);
     const titleId = useId();
+    const closing = useRef(false);
+    // Once only: Chrome can fire both `cancel` and `close` for one Esc, which would go back twice.
+    const close = () => {
+        if (closing.current) return;
+        closing.current = true;
+        onClose();
+    };
 
     useLayoutEffect(() => {
         const dialog = ref.current;
         const opener = document.activeElement;
         dialog.showModal();
+        // React's autoFocus runs before the dialog is open, so it is done here.
+        (dialog.querySelector('[data-focus]') ?? dialog.querySelector('button')).focus();
         return () => {
             dialog.close();
             if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -19,13 +28,13 @@ export default function Sheet({ title, onClose, children }) {
 
     return (
         <dialog ref={ref} className="sheet glass" data-refract aria-labelledby={titleId}
-            onCancel={(e) => { e.preventDefault(); onClose(); }}
-            onClose={(e) => { if (!e.currentTarget.open && e.currentTarget.isConnected) onClose(); }}
-            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+            onCancel={(e) => { e.preventDefault(); close(); }}
+            onClose={(e) => { if (!e.currentTarget.open && e.currentTarget.isConnected) close(); }}
+            onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
             <div className="sheet-scroll">
                 <div className="sheet-head">
                     <h2 id={titleId}>{title}</h2>
-                    <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X className="icon" aria-hidden="true" /></button>
+                    <button type="button" className="icon-btn" aria-label="Close" onClick={close}><X className="icon" aria-hidden="true" /></button>
                 </div>
                 {children}
             </div>
@@ -43,7 +52,7 @@ export function ConfirmSheet({ title, children, action, onConfirm, onClose }) {
         <Sheet title={title} onClose={onClose}>
             <div className="sheet-copy">{children}</div>
             <div className="sheet-actions">
-                <button type="button" className="btn btn-plain" autoFocus onClick={onClose}>Keep it</button>
+                <button type="button" className="btn btn-plain" data-focus onClick={onClose}>Keep it</button>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={confirm}>{action}</button>
             </div>
         </Sheet>

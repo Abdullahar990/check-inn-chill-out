@@ -46,7 +46,7 @@ function AddSheet({ onSaved, onClose }) {
         <Sheet title="Add a hotel" onClose={onClose}>
             <form className="sheet-form" onSubmit={save}>
                 <p>Hotels you add are visible only to this demo account.</p>
-                <label className="field">Hotel name<input name="name" required minLength={3} maxLength={80} autoFocus /></label>
+                <label className="field">Hotel name<input name="name" required minLength={3} maxLength={80} data-focus /></label>
                 <label className="field">Location<input name="location" placeholder="City, country" required minLength={3} maxLength={80} /></label>
                 <label className="field">Type
                     <select name="category">
@@ -100,7 +100,7 @@ function EditSheet({ hotel, onSaved, onClose }) {
     return (
         <Sheet title="Edit hotel" onClose={onClose}>
             <form className="sheet-form" onSubmit={save}>
-                <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} required minLength={3} maxLength={80} autoFocus /></label>
+                <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} required minLength={3} maxLength={80} data-focus /></label>
                 <label className="field">Price per night (USD)<input type="number" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} required min={1} max={10000} step={1} /></label>
                 {error && <ErrorNote>{error}</ErrorNote>}
                 <div className="sheet-actions">

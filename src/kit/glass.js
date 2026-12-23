@@ -1,5 +1,6 @@
 /* glass-kit 1.1.0. Master copy: ui-kit/glass.js
-   1.1.0: ES export, returns a cleanup function, gives elements added later the lens too. */
+   1.1.0: ES export, returns a cleanup function, gives elements added later the lens too,
+          and blurs large panels (sheets) more so what is behind them stays quiet. */
 /* ===== GLASS KIT: REFRACTION =====
    Bends the backdrop at the rim, like thick glass. Only Chromium can draw it, so every other
    browser keeps the blur from .glass. Add data-refract to at most 4 visible elements. */
@@ -44,7 +45,7 @@ export function initRefraction() {
     const f = document.createElementNS(NS, "filter");
     f.id = name;
     for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: h, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" })) f.setAttribute(k, v);
-    f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
+    f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="${h > 240 ? 18 : 7}" result="b"/>
       <feImage href="${lensMap(w, h, r, rim)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/>
       <feDisplacementMap in="b" in2="m" scale="${rim * 2.6}" xChannelSelector="R" yChannelSelector="G" result="d"/>
       <feColorMatrix in="d" type="saturate" values="1.7"/>`;

@@ -2,6 +2,8 @@
 :root { --font: -apple-system, BlinkMacSystemFont, var(--font-inter), "Inter", "Segoe UI", Roboto, sans-serif; }
 
 html { scroll-padding: 100px 0 110px; }
+/* Focusing something inside a floating bar must not scroll the page. */
+.top-wrap *, .city-bar *, .tabs * { scroll-margin: -100px 0 -110px; }
 body { margin: 0; font: 17px/1.5 var(--font); letter-spacing: -.011em; color: var(--ink); background: var(--bg); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(2.6rem, 6.4vw, 5rem); line-height: 1.02; letter-spacing: -.038em; font-weight: 700; text-wrap: balance; }
@@ -16,7 +18,7 @@ a.btn { text-decoration: none; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .links a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
 
-.demo-banner { padding: 6px 16px; background: #0b2233; color: #fff; text-align: center; font-size: .82rem; line-height: 1.4; }
+.demo-banner { text-wrap: balance; padding: 6px 16px; background: #0b2233; color: #fff; text-align: center; font-size: .82rem; line-height: 1.4; }
 
 /* Top bar */
 .top-wrap { position: sticky; z-index: 20; top: calc(14px + env(safe-area-inset-top)); width: min(1200px, 100% - 28px); height: 0; margin: 0 auto; }
@@ -142,6 +144,7 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
 .tabs { display: none; }
 @media (max-width: 760px) {
   .top-links { display: none; }
+  .hero { min-height: min(720px, calc(92svh - 100px)); }
   .search { grid-template-columns: 1fr 1fr; border-radius: 30px; }
   .search label:first-child, .search .btn { grid-column: 1 / -1; }
   .search label { padding-inline: 14px; }
