@@ -56,7 +56,7 @@ function Summary() {
             <button type="button" className={styles.doneButton} onClick={confirmBooking} disabled={busy || result.asleep}>
                 {busy ? 'Booking...' : 'Confirm booking (no payment)'}
             </button>
-            <p><Link href={`/Details?id=${hotel.id}&in=${checkIn}&out=${checkOut}`}>Change dates</Link></p>
+            <p><Link className={styles.changeDates} href={`/Details?id=${hotel.id}&in=${checkIn}&out=${checkOut}`}>Change dates</Link></p>
         </div>
     );
 }
