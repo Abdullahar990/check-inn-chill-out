@@ -72,3 +72,8 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* The full-width header is 100vw, which includes the scrollbar on some systems. */
+html {
+    overflow-x: clip;
+}
