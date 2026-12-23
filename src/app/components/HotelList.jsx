@@ -6,15 +6,12 @@ import { useSearchParams } from 'next/navigation';
 import styles from '../CSS/home.module.css';
 import Categorybar from './Categorybar';
 import Navbar from './Navbar';
-import { useAuth } from './AuthProvider';
 import { ASLEEP_NOTE, loadHotels } from '../../lib/hotels';
 import { useLoad } from '../../lib/useLoad';
 
 function Grid({ category }) {
-    const userId = useAuth().session?.user.id;
     const search = (useSearchParams().get('q') ?? '').trim().toLowerCase();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the account changes
-    const load = useCallback(() => loadHotels(), [userId]);
+    const load = useCallback(() => loadHotels(), []);
     const [result, reload] = useLoad(load);
 
     if (!result) return <p className="note" role="status">Loading hotels...</p>;

@@ -7,14 +7,7 @@ import { useRouter } from 'next/navigation';
 import styles from '../CSS/signup.module.css';
 import { useAuth } from '../components/AuthProvider';
 import { errorText } from '../../lib/supabase';
-
-// Only paths on this site, so ?next= cannot send a visitor elsewhere.
-const nextPath = (fallback) => {
-    const next = new URLSearchParams(window.location.search).get('next');
-    if (!next) return fallback;
-    const url = new URL(next, window.location.origin);
-    return url.origin === window.location.origin ? url.pathname + url.search : fallback;
-};
+import { nextPath } from '../../lib/nextPath';
 
 const Signup = () => {
     const { ready, profile, start, signOut } = useAuth();
@@ -38,7 +31,8 @@ const Signup = () => {
             setBusy(false);
             return;
         }
-        router.push(nextPath(role === 'owner' ? '/owner' : '/'));
+        const next = new URLSearchParams(window.location.search).get('next');
+        router.push(nextPath(next, window.location.origin, role === 'owner' ? '/owner' : '/'));
     };
 
     return (

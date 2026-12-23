@@ -46,7 +46,7 @@ Booking goes through the `book_hotel` function. Double booking is blocked by a P
 
 ## Limits
 
-- Demo accounts and their data are deleted after 24 hours.
+- Demo accounts and their data are deleted after 24 hours: an hourly cron job in `supabase/migrations` removes anonymous accounts older than that.
 - Payment is simulated; no card details are asked for.
 - No photo upload: hotels use one of four bundled images.
 - Hotels you add are visible only to your demo account.

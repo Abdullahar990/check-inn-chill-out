@@ -20,6 +20,10 @@
     font-style: normal;
     font-weight: 700;
     line-height: normal;
+    max-width: 14ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .logo {
@@ -66,6 +70,8 @@
     color: #2c3e50;
     font-weight: 700;
     text-decoration: none;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .userAvatar {
@@ -73,6 +79,7 @@
     width: 36px;
     /* Reduced from 40px */
     height: 36px;
+    flex-shrink: 0;
     /* Reduced from 40px */
     border-radius: 50%;
     display: flex;
@@ -86,6 +93,8 @@
 @media (max-width: 768px) {
     .header {
         height: auto;
+        width: 100%;
+        margin-left: 0;
         flex-direction: column;
         gap: 0.75rem;
         padding: 0.75rem;

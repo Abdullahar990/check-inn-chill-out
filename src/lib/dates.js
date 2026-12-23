@@ -9,6 +9,15 @@ export function today(now = new Date()) {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
+export const isDate = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(utc(iso)) && addDays(iso, 0) === iso;
+
+// The database checks against the UTC date, which can be a day ahead of the local one.
+export function firstNight(now = new Date()) {
+  const local = today(now);
+  const inUtc = now.toISOString().slice(0, 10);
+  return local > inUtc ? local : inUtc;
+}
+
 export const addDays = (iso, days) => new Date(utc(iso) + days * DAY).toISOString().slice(0, 10);
 
 export const nights = (checkIn, checkOut) => Math.round((utc(checkOut) - utc(checkIn)) / DAY) || 0;
@@ -16,8 +25,8 @@ export const nights = (checkIn, checkOut) => Math.round((utc(checkOut) - utc(che
 export const totalPrice = (price, checkIn, checkOut) => price * nights(checkIn, checkOut);
 
 // Mirrors the limits in checkinn.book_hotel. Returns '' when the stay is fine.
-export function stayError(checkIn, checkOut, now = today()) {
-  if (!checkIn || !checkOut) return 'Choose a check-in and a check-out date.';
+export function stayError(checkIn, checkOut, now = firstNight()) {
+  if (!isDate(checkIn) || !isDate(checkOut)) return 'Choose a check-in and a check-out date.';
   const count = nights(checkIn, checkOut);
   if (checkIn < now || checkIn > addDays(now, 365) || count < 1 || count > MAX_NIGHTS) {
     return `Choose a stay of 1 to ${MAX_NIGHTS} nights, starting today or later.`;

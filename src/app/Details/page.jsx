@@ -11,7 +11,7 @@ import { useAuth } from '../components/AuthProvider';
 import { supabase, errorText } from '../../lib/supabase';
 import { ASLEEP_NOTE, loadHotels } from '../../lib/hotels';
 import { useLoad } from '../../lib/useLoad';
-import { MAX_NIGHTS, addDays, nights, stayError, today, totalPrice } from '../../lib/dates';
+import { MAX_NIGHTS, addDays, firstNight, isDate, nights, stayError, totalPrice } from '../../lib/dates';
 
 const FACILITIES = {
     wifi: ['Wifi', Wifi], spa: ['Spa', Sparkles], food: ['Food', Coffee],
@@ -23,8 +23,11 @@ function Booking({ hotel, asleep }) {
     const params = useSearchParams();
     const router = useRouter();
     const { ready, session } = useAuth();
-    const [checkIn, setCheckIn] = useState(() => params.get('in') || addDays(today(), 1));
-    const [checkOut, setCheckOut] = useState(() => params.get('out') || addDays(today(), 2));
+    const first = firstNight();
+    const fromUrl = (key, fallback) => (isDate(params.get(key)) ? params.get(key) : fallback);
+    const [checkIn, setCheckIn] = useState(() => fromUrl('in', addDays(first, 1)));
+    const [checkOut, setCheckOut] = useState(() => fromUrl('out', addDays(first, 2)));
+    const from = isDate(checkIn) ? checkIn : first;
     const invalid = stayError(checkIn, checkOut);
 
     const load = useCallback(async () => (invalid || asleep ? {} : supabase
@@ -41,11 +44,11 @@ function Booking({ hotel, asleep }) {
             <div className={styles.dateSelection}>
                 <label className={styles.dateBox}>
                     <span className={styles.dateLabel}>CHECK-IN</span>
-                    <input type="date" className={styles.dateValue} value={checkIn} min={today()} max={addDays(today(), 365)} onChange={(e) => setCheckIn(e.target.value)} />
+                    <input type="date" className={styles.dateValue} value={checkIn} min={first} max={addDays(first, 365)} onChange={(e) => setCheckIn(e.target.value)} />
                 </label>
                 <label className={styles.dateBox}>
                     <span className={styles.dateLabel}>CHECK-OUT</span>
-                    <input type="date" className={styles.dateValue} value={checkOut} min={addDays(checkIn || today(), 1)} max={addDays(checkIn || today(), MAX_NIGHTS)} onChange={(e) => setCheckOut(e.target.value)} />
+                    <input type="date" className={styles.dateValue} value={checkOut} min={addDays(from, 1)} max={addDays(from, MAX_NIGHTS)} onChange={(e) => setCheckOut(e.target.value)} />
                 </label>
             </div>
 
@@ -79,9 +82,7 @@ function Booking({ hotel, asleep }) {
 
 function Hotel() {
     const id = useSearchParams().get('id') ?? '';
-    const userId = useAuth().session?.user.id;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the account changes
-    const load = useCallback(() => loadHotels(id), [id, userId]);
+    const load = useCallback(() => loadHotels(id), [id]);
     const [result, reload] = useLoad(load);
 
     if (!result) return <p className="note" role="status">Loading hotel...</p>;
