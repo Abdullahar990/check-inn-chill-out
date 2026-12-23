@@ -160,6 +160,7 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
   .row-card .card-photo { aspect-ratio: 16 / 9; min-height: 0; }
 }
 @media (max-width: 380px) {
+  .search label { grid-column: 1 / -1; }
   .top .brand { gap: 6px; padding: 0 6px 0 10px; }
   .top .btn { padding: 0 14px; }
   .top .account { padding: 0 10px; }

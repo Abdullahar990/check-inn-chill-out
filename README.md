@@ -27,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Checks: `npm run lint`, `node --test tests/dates.test.mjs`, `npm run build`.
+Checks: `npm run lint`, `node --test tests/dates.test.mjs tests/nextPath.test.mjs tests/view.test.mjs`, `npm run build`.
 
 ## Database
 
@@ -50,5 +50,5 @@ Booking goes through the `book_hotel` function. Double booking is blocked by a P
 
 - Demo accounts and their data are deleted after 24 hours: an hourly cron job in `supabase/migrations` removes anonymous accounts older than that.
 - Payment is simulated; no card details are asked for.
-- No photo upload: hotels use one of four bundled images.
+- No photo upload: hotels visitors add use one of four bundled images. Seeded hotels take their photos from `src/data/photos.js`.
 - Hotels you add are visible only to your demo account.
