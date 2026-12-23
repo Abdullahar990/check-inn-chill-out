@@ -1,5 +1,5 @@
 'use client';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 // A modal <dialog>: the browser traps focus in it. It is open for as long as it is mounted.
@@ -25,6 +25,12 @@ export default function Sheet({ title, onClose, children }) {
             if (opener?.isConnected) opener.focus({ preventScroll: true });
         };
     }, []);
+
+    // A new step (hotel to confirm) removes the button that had focus.
+    useEffect(() => {
+        const dialog = ref.current;
+        if (!dialog.contains(document.activeElement)) dialog.querySelector('button').focus();
+    }, [title]);
 
     return (
         <dialog ref={ref} className="sheet glass" data-refract aria-labelledby={titleId}

@@ -21,7 +21,8 @@ a.btn { text-decoration: none; }
 .demo-banner { text-wrap: balance; padding: 6px 16px; background: #0b2233; color: #fff; text-align: center; font-size: .82rem; line-height: 1.4; }
 
 /* Top bar */
-.top-wrap { position: sticky; z-index: 20; top: calc(14px + env(safe-area-inset-top)); width: min(1200px, 100% - 28px); height: 0; margin: 0 auto; }
+/* The bar sits 12px inside the wrapper, so it sticks 14px from the top and ends at 70px. */
+.top-wrap { position: sticky; z-index: 20; top: calc(2px + env(safe-area-inset-top)); width: min(1200px, 100% - 28px); height: 0; margin: 0 auto; }
 .top-wrap > .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 4px; margin-top: 12px; padding: 6px; border-radius: 28px; }
 .top-wrap > .menu { top: 78px; }
 .brand { display: flex; flex: none; align-items: center; gap: 10px; min-height: 44px; margin-right: auto; padding: 0 14px; border-radius: 22px; font-weight: 700; text-decoration: none; }
@@ -52,14 +53,17 @@ a.btn { text-decoration: none; }
 .search .btn { height: 56px; padding: 0 28px; border-radius: 26px; }
 
 .stays { padding: 40px 0 140px; }
-.city-bar { position: sticky; z-index: 10; top: calc(84px + env(safe-area-inset-top)); display: flex; justify-content: center; margin: 24px 0; pointer-events: none; }
+.city-bar { position: sticky; z-index: 10; top: calc(81px + env(safe-area-inset-top)); display: flex; justify-content: center; margin: 24px 0; pointer-events: none; }
 .city-bar > * { pointer-events: auto; }
 .filter { display: flex; justify-content: center; margin-bottom: 24px; }
 .stays > .note { margin-bottom: 24px; }
 
 /* Solid cards */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 24px; }
-.card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 .5px var(--line), 0 6px 20px -12px rgb(8 20 30 / .3); overflow: hidden; text-decoration: none; transition: transform 460ms var(--spring); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (min-width: 680px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1240px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.card { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 .5px var(--line), 0 6px 20px -12px rgb(8 20 30 / .3); overflow: hidden; text-decoration: none; transition: transform 460ms var(--spring); }
 a.card:active { transform: scale(.985); }
 .card-photo { position: relative; display: block; aspect-ratio: 4 / 3; }
 .card-photo img { object-fit: cover; }
@@ -67,6 +71,8 @@ a.card:active { transform: scale(.985); }
 .card-body strong { font-size: 1.14rem; letter-spacing: -.018em; }
 .card-body .price { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .card-body .place { grid-column: 1 / -1; color: var(--ink-2); }
+/* A narrow card puts the price under the city, so the name keeps the whole line. */
+@container (max-width: 319px) { .card-body:not(.single) .price { grid-area: auto; grid-column: 1 / -1; margin-top: 6px; text-align: left; } }
 .card-body.single { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .card-body.single .price { grid-area: auto; text-align: left; }
 .card-body.single h2 { font-size: 1.14rem; }
