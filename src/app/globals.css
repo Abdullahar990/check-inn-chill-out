@@ -15,6 +15,8 @@ a.btn { text-decoration: none; }
 .wrap { width: min(1200px, 100% - 40px); margin-inline: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .muted { color: var(--ink-2); }
+.top .icon-btn { flex: none; }
+.segmented button { min-width: 44px; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .links a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
 
@@ -32,6 +34,8 @@ a.btn { text-decoration: none; }
 .top .btn[aria-current] { background: var(--glass-press); }
 .top .btn-primary { flex: none; }
 .menu select { min-height: 44px; max-width: 62%; padding: 0 10px; border: 0; border-radius: var(--r-control); background: var(--glass-press); font-weight: 500; }
+.menu a.row { text-decoration: none; }
+.menu a.row:hover { background: var(--glass-press); }
 .menu option { background: var(--surface); color: var(--ink); }
 
 /* Home */
@@ -72,7 +76,7 @@ a.card:active { transform: scale(.985); }
 .card-body .price { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .card-body .place { grid-column: 1 / -1; color: var(--ink-2); }
 /* A narrow card puts the price under the city, so the name keeps the whole line. */
-@container (max-width: 319px) { .card-body:not(.single) .price { grid-area: auto; grid-column: 1 / -1; margin-top: 6px; text-align: left; } }
+@container (max-width: 319px) { .card-body:not(.single) .price { order: 1; grid-area: auto; grid-column: 1 / -1; margin-top: 6px; text-align: left; } }
 .card-body.single { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .card-body.single .price { grid-area: auto; text-align: left; }
 .card-body.single h2 { font-size: 1.14rem; }
@@ -105,6 +109,7 @@ a.card:active { transform: scale(.985); }
 /* Fields: solid on pages, a plain tint inside sheets */
 .field, .fields label { display: grid; gap: 6px; min-width: 0; font-size: .9rem; font-weight: 600; }
 .field input, .field select, .fields input { width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); font-size: 1.04rem; font-weight: 500; }
+.field input::placeholder { color: var(--ink-2); opacity: 1; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 10px; }
 
 /* Sheet: corners are concentric (34 outside, 12 padding, 22 inside). It scrolls inside, so the lit edge stays put. */
@@ -151,6 +156,8 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
 @media (max-width: 760px) {
   .top-links { display: none; }
   .hero { min-height: min(720px, calc(92svh - 100px)); }
+  /* Phones crop to the sun behind the headline, so the shade starts higher. */
+  .hero::after { background: linear-gradient(rgb(3 18 28 / .3), rgb(3 18 28 / .68) 14%, rgb(3 18 28 / .75)); }
   .search { grid-template-columns: 1fr 1fr; border-radius: 30px; }
   .search label:first-child, .search .btn { grid-column: 1 / -1; }
   .search label { padding-inline: 14px; }
@@ -167,12 +174,16 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
 }
 @media (max-width: 380px) {
   .search label { grid-column: 1 / -1; }
-  .top .brand { gap: 6px; padding: 0 6px 0 10px; }
-  .top .btn { padding: 0 14px; }
+  .top .brand { gap: 6px; padding: 0 4px 0 10px; }
+  .top .btn { padding: 0 12px; font-size: .94rem; }
   .top .account { padding: 0 10px; }
   .top .account .icon { display: none; }
   .segmented button { font-size: .8rem; }
   .tabs { grid-auto-columns: 72px; }
+}
+@media (max-width: 340px) {
+  .top .brand .icon { display: none; }
+  .top .brand { padding-left: 8px; }
 }
 .toast { width: max-content; max-width: calc(100vw - 32px); }
 @media (forced-colors: active) { .btn, .card, .panel, .row-card, .note { border: 1px solid CanvasText; } .segmented button[aria-pressed="true"], .tabs a[aria-current] { outline: 2px solid Highlight; } }
