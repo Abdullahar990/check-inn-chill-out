@@ -1,72 +1,103 @@
-"use client";
+'use client';
 import { useCallback, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import styles from '../CSS/userinfo.module.css';
-import UserDetails from '../components/Userdetails';
-import UserRoles from '../components/UserRoles';
-import UserButton from '../components/UserButton';
+import { CircleCheck, CircleX } from 'lucide-react';
 import Gate from '../components/Gate';
+import { ConfirmSheet } from '../components/Sheet';
+import { AsleepNote, ErrorNote, Note, Skeleton } from '../components/States';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
 import { supabase, errorText } from '../../lib/supabase';
 import { useLoad } from '../../lib/useLoad';
+import { openSheet } from '../../lib/sheetHistory';
+import { cityOf, isAsleep, plainStay } from '../../lib/view';
+import { photoFor } from '../../data/photos';
+
+function Trip({ booking, onCancel }) {
+    const hotel = booking.rooms.hotels;
+    const photo = photoFor(hotel);
+    const confirmed = booking.status === 'confirmed';
+    const Status = confirmed ? CircleCheck : CircleX;
+    const href = `/Details?id=${hotel.id}`;
+    const open = (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        openSheet(href);
+    };
+    return (
+        <li className="card">
+            <span className="card-photo">
+                <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 700px) 100vw, (max-width: 1060px) 50vw, 390px" />
+            </span>
+            <div className="card-body single">
+                <h2><a href={href} onClick={open}>{hotel.name}</a></h2>
+                <span className="place">{cityOf(hotel)}, room {booking.rooms.number}</span>
+                <span>{plainStay(booking.check_in, booking.check_out)}</span>
+                <span className="price">${booking.total_usd} in total</span>
+                <span className="status"><Status className="icon" aria-hidden="true" />{confirmed ? 'Confirmed' : 'Cancelled'}</span>
+                {confirmed && <button type="button" className="btn btn-plain" onClick={onCancel}>Cancel booking</button>}
+            </div>
+        </li>
+    );
+}
 
 function Bookings() {
     const userId = useAuth().session.user.id;
+    const toast = useToast();
     const load = useCallback(async () => supabase.from('bookings')
-        .select('id, check_in, check_out, total_usd, status, rooms(number, hotels(id, name, location, image))')
-        .eq('guest_id', userId).order('check_in'), [userId]);
+        .select('id, check_in, check_out, total_usd, status, rooms(number, hotels(id, name, location, image, owner_id))')
+        .eq('guest_id', userId).order('check_in').abortSignal(AbortSignal.timeout(7000)), [userId]);
     const [result, reload] = useLoad(load);
     const [error, setError] = useState('');
+    const [cancelling, setCancelling] = useState(null);
 
-    const cancel = async (id) => {
-        if (!window.confirm('Cancel this booking?')) return;
-        const { error: failed } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', id);
+    const cancel = async () => {
+        const { error: failed } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', cancelling.id);
         setError(failed ? errorText(failed) : '');
+        if (!failed) toast('Booking cancelled.');
+        setCancelling(null);
         reload();
     };
 
-    if (!result) return <p className="note" role="status">Loading bookings...</p>;
-    if (result.error) return <p className="note" role="alert">{errorText(result.error)}</p>;
+    if (!result) return <Skeleton label="Loading your trips..." />;
+    if (result.error) {
+        const Problem = isAsleep(result) ? AsleepNote : ErrorNote;
+        return (
+            <Problem>
+                <p>{isAsleep(result) ? 'The live database is asleep, so your trips cannot be shown.' : errorText(result.error)}</p>
+                <button type="button" className="btn btn-plain" onClick={reload}>Try again</button>
+            </Problem>
+        );
+    }
 
     return (
-        <div className={styles.commentsContainer}>
-            {error && <p className="note" role="alert">{error}</p>}
-            {result.data.length === 0 && <p className="note">No bookings yet. <Link href="/">Browse hotels</Link></p>}
-            {result.data.map((booking) => {
-                const hotel = booking.rooms.hotels;
-                return (
-                    <div key={booking.id} className={styles.commentCard}>
-                        <div className={styles.commentImage}>
-                            <Image src={hotel.image} alt={`Demo photo for ${hotel.name}`} fill sizes="(max-width: 768px) 100vw, 30vw" />
-                        </div>
-                        <div className={styles.commentContent}>
-                            <h2 className={styles.commentTitle}><Link href={`/Details?id=${hotel.id}`}>{hotel.name}</Link></h2>
-                            <p className={styles.commentText}>
-                                {hotel.location}, room {booking.rooms.number}<br />
-                                {booking.check_in} to {booking.check_out}, ${booking.total_usd}<br />
-                                Status: {booking.status}
-                            </p>
-                            {booking.status === 'confirmed' && (
-                                <button className="btn btn-danger" onClick={() => cancel(booking.id)}>Cancel booking</button>
-                            )}
-                        </div>
-                    </div>
-                );
-            })}
-        </div>
+        <>
+            {error && <ErrorNote>{error}</ErrorNote>}
+            {result.data.length === 0 && (
+                <Note title="No trips yet">
+                    <p>Hotels you book appear here.</p>
+                    <Link className="btn btn-primary" href="/">Browse hotels</Link>
+                </Note>
+            )}
+            <ul className="grid">
+                {result.data.map((booking) => <Trip key={booking.id} booking={booking} onCancel={() => setCancelling(booking)} />)}
+            </ul>
+            {cancelling && (
+                <ConfirmSheet title="Cancel this booking?" action="Cancel booking" onConfirm={cancel} onClose={() => setCancelling(null)}>
+                    <p>{cancelling.rooms.hotels.name}</p>
+                    <p>{plainStay(cancelling.check_in, cancelling.check_out)}</p>
+                </ConfirmSheet>
+            )}
+        </>
     );
 }
 
 export default function UserInfo() {
     return (
-        <main className={styles.userInfoContainer}>
+        <main className="page wrap">
+            <h1>Your trips</h1>
             <Gate>
-                <div className={styles.userHeader}>
-                    <UserDetails />
-                    <UserButton content="Edit Info" href="/EditInfo" />
-                </div>
-                <UserRoles role="guest" />
                 <Bookings />
             </Gate>
         </main>

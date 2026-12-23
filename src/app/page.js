@@ -1,5 +1,5 @@
-import HotelList from './components/HotelList';
+import Home from './components/Home';
 
-export default function page() {
-  return <HotelList />;
+export default function Page() {
+  return <Home />;
 }

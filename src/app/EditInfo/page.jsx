@@ -1,18 +1,21 @@
-"use client";
+'use client';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import styles from '../CSS/editinfo.module.css';
-import Userdetails from '../components/Userdetails';
+import { LogOut } from 'lucide-react';
 import Gate from '../components/Gate';
+import { ErrorNote } from '../components/States';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../components/AuthProvider';
 import { supabase, errorText } from '../../lib/supabase';
 
-function EditForm() {
+function Account() {
     const router = useRouter();
-    const { session, profile, refresh } = useAuth();
+    const toast = useToast();
+    const { session, profile, refresh, signOut } = useAuth();
     const [username, setUsername] = useState(profile.username);
     const [error, setError] = useState('');
+    const owner = profile.role === 'owner';
 
     const save = async (e) => {
         e.preventDefault();
@@ -26,39 +29,39 @@ function EditForm() {
             return;
         }
         await refresh();
+        toast('Name saved.');
         router.push('/UserInfo');
     };
 
     return (
-        <form onSubmit={save}>
-            <div className={styles.header}>
-                <Userdetails />
-                <button type="submit" className={styles.saveButton}>
-                    Save Info
-                    <svg aria-hidden="true" className={styles.downloadIcon} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                </button>
-            </div>
-
-            <div className={styles.formContainer}>
-                <h1 className={styles.formTitle}>Edit User Info</h1>
-                {error && <p className="note" role="alert">{error}</p>}
-                <div className={styles.formGroup}>
-                    <label htmlFor="username" className={styles.label}>Username</label>
-                    <input id="username" type="text" className={styles.input} value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} />
+        <>
+            <section className="panel">
+                <h2>{profile.username}</h2>
+                <p className="muted">{owner ? 'Owner' : 'Guest'} demo account. It is deleted after 24 hours.</p>
+                <div className="links">
+                    <Link className="btn btn-plain" href="/UserInfo">Your trips</Link>
+                    {owner && <Link className="btn btn-plain" href="/owner">Your hotels</Link>}
+                    <button type="button" className="btn btn-plain" onClick={signOut}><LogOut className="icon" aria-hidden="true" />Sign out</button>
                 </div>
-                <p><Link href="/UserInfo">Back without saving</Link></p>
-            </div>
-        </form>
+            </section>
+            <form className="panel" onSubmit={save}>
+                <h2>Change your name</h2>
+                {error && <ErrorNote>{error}</ErrorNote>}
+                <label className="field">Username
+                    <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="off" />
+                </label>
+                <button type="submit" className="btn btn-primary">Save name</button>
+            </form>
+        </>
     );
 }
 
 export default function EditInfo() {
     return (
-        <main className={styles.container}>
+        <main className="page wrap narrow">
+            <h1>Account</h1>
             <Gate>
-                <EditForm />
+                <Account />
             </Gate>
         </main>
     );

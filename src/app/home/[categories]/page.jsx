@@ -1,7 +1,5 @@
-"use client";
-import { useParams } from 'next/navigation';
-import HotelList from '../../components/HotelList';
+import Home from '../../components/Home';
 
-export default function Category() {
-    return <HotelList category={useParams().categories} />;
+export default function Page() {
+    return <Home />;
 }
