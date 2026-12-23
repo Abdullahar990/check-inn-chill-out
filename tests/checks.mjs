@@ -1,8 +1,18 @@
-/* glass-kit tests 1.0.0. Master copy: ui-kit/tests/checks.mjs */
+/* glass-kit tests 1.0.1. Master copy: ui-kit/tests/checks.mjs
+   1.0.1: wait for colours to come back between backdrops; with a transition on them (reduced motion
+          sets 1ms on everything) the next read got "transparent" and reported 1.00. Fields are measured where
+          their text is, not over their border, corners or the date picker icon. Every check first waits for
+          running animations to end. */
 import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 export const WIDTHS = [320, 390, 768, 1024, 1440, 1920];
+
+// Springs, fades and theme changes end before anything is measured. Endless animations are left alone.
+const settle = (page) => page.evaluate(async () => {
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {})));
+});
 
 /** Call first in a test. The returned function fails the test on console errors, page errors or failed requests. */
 export function watch(page, { allow = [] } = {}) {
@@ -16,6 +26,7 @@ export function watch(page, { allow = [] } = {}) {
 
 /** No sideways scroll, nothing outside the window, no text cut off by its own box. */
 export async function expectLayout(page, { ignore = '' } = {}) {
+  await settle(page);
   const bad = await page.evaluate((ignored) => {
     const out = [], wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
     if (wide > 0) out.push(`page scrolls sideways by ${wide}px`);
@@ -40,6 +51,7 @@ export async function expectLayout(page, { ignore = '' } = {}) {
 
 /** axe: no serious or critical issue. Contrast on glass is measured by expectGlassContrast instead. */
 export async function expectAccessible(page) {
+  await settle(page);
   const { violations } = await new AxeBuilder({ page }).analyze();
   const bad = violations.filter((v) => ['serious', 'critical'].includes(v.impact))
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
@@ -48,6 +60,7 @@ export async function expectAccessible(page) {
 
 /** Every visible control is at least 44 px in both directions, counting its label and padding. */
 export async function expectTouchTargets(page, { ignore = 'p a, li a, dd a' } = {}) {
+  await settle(page);
   const small = await page.evaluate((ignored) => [...document.querySelectorAll('a[href], button, input, select, textarea, [role=button], summary')]
     .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !(ignored && el.matches(ignored)))
     .map((el) => {
@@ -65,6 +78,7 @@ const BUSY = 'repeating-conic-gradient(#fff 0 25%, #000 0 50%) 0 0/46px 46px, #e
 export async function expectGlassContrast(page, selector, minimum = 4.5) {
   const glass = page.locator(selector).first();
   await expect(glass).toBeVisible();
+  await settle(page);
   const failures = [];
   for (const [name, background] of [['black', '#000'], ['white', '#fff'], ['busy', BUSY]]) {
     const texts = await glass.evaluate((el, bg) => {
@@ -93,13 +107,17 @@ export async function expectGlassContrast(page, selector, minimum = 4.5) {
         found.push({ text: n.textContent.trim().slice(0, 30), color: getComputedStyle(p).color, x: r.x - clip.x, y: r.y - clip.y, w: r.width, h: r.height });
       }
       for (const f of el.querySelectorAll('input:not([type=checkbox], [type=radio], [type=range]), select, textarea')) {
-        const r = f.getBoundingClientRect();
+        const r = f.getBoundingClientRect(), s = getComputedStyle(f);
         if (r.width < 2 || f.disabled) continue;
-        found.push({ text: `field ${f.name || f.type}`, color: getComputedStyle(f, f.value ? null : '::placeholder').color, x: r.x - clip.x, y: r.y - clip.y, w: Math.min(r.width, 120), h: r.height });
+        // Only where the text is: the field's border and rounded corners are not behind any letter.
+        const left = parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+        const line = Math.min(r.height, parseFloat(s.fontSize) * 1.2);
+        const down = f.tagName === 'TEXTAREA' ? parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop) : (r.height - line) / 2;
+        found.push({ text: `field ${f.name || f.type}`, color: getComputedStyle(f, f.value ? null : '::placeholder').color, x: r.x + left - clip.x, y: r.y + down - clip.y, w: Math.min(r.width - left * 2, 120), h: line });
       }
       const hide = document.createElement('style');
       hide.dataset.contrastBackdrop = '';
-      hide.textContent = '* { color: transparent !important; caret-color: transparent !important; text-shadow: none !important; transition: none !important; } ::placeholder { color: transparent !important; } svg { opacity: 0 !important; }';
+      hide.textContent = '* { color: transparent !important; caret-color: transparent !important; text-shadow: none !important; transition: none !important; } ::placeholder { color: transparent !important; } svg, ::-webkit-calendar-picker-indicator { opacity: 0 !important; }';
       document.head.append(hide);
       return found;
     }, background);
@@ -126,7 +144,11 @@ export async function expectGlassContrast(page, selector, minimum = 4.5) {
         return { text: t.text, ratio: ratios[Math.floor(ratios.length * .02)] }; // ignore the worst 2%: edges of round shapes
       }).filter(Boolean);
     }, { png: shot, list: texts });
-    await page.evaluate(() => document.querySelectorAll('[data-contrast-backdrop]').forEach((e) => e.remove()));
+    await page.evaluate(async () => {
+      document.querySelectorAll('[data-contrast-backdrop]').forEach((e) => e.remove());
+      getComputedStyle(document.body).color; // start any transition back, then wait it out
+      await new Promise((done) => setTimeout(done, 50));
+    });
     expect(measured.length, `${selector} has text to measure`).toBeGreaterThan(0);
     for (const m of measured) if (m.ratio < minimum) failures.push(`${name}: "${m.text}" ${m.ratio.toFixed(2)}`);
   }
