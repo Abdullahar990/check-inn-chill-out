@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { cityOf, filterHotels, plainDate, plainStay } from '../src/lib/view.js';
-import { photoFor, photos } from '../src/data/photos.js';
+import { byPath, hero, photoFor, photos } from '../src/data/photos.js';
 
 const hotels = [
   { name: 'Table View House', location: 'Cape Town, South Africa', category: 'house', owner_id: null },
@@ -32,8 +33,11 @@ test('dates read in plain words, on any time zone', () => {
 
 test('seeded hotels use the photo map, visitor hotels their own image', () => {
   assert.equal(photoFor(hotels[0]), photos['Table View House']);
-  assert.deepEqual(photoFor(hotels[2]), { src: '/pool-night.png', alt: 'Demo photo for My Inn' });
+  // Database image paths are kept, and shown as the new photos.
+  assert.equal(photoFor(hotels[2]), photos['Night Pool Hotel']);
   // A visitor cannot borrow a seeded hotel's photo by copying its name.
-  assert.equal(photoFor({ name: 'Rive Studio', owner_id: 'u', image: '/Paris.png' }).alt, 'Demo photo for Rive Studio');
+  assert.equal(photoFor({ name: 'Table View House', owner_id: 'u', image: '/Paris.png' }), photos['Rive Studio']);
+  for (const path of ['/Capetown.png', '/Saopaulo.png', '/Paris.png', '/pool-night.png']) assert.ok(existsSync(`public${byPath[path].src}`), path);
+  for (const { src, alt } of [...Object.values(photos), hero]) assert.ok(alt && existsSync(`public${src}`), src);
   assert.equal(Object.keys(photos).length, 8);
 });

@@ -100,7 +100,7 @@ export default function Home() {
         <main className="home">
             <Suspense><FromUrl onQuery={fromUrl} /></Suspense>
             <section className="hero">
-                <Image className="hero-photo" src={hero.src} alt={hero.alt} fill sizes="100vw" preload />
+                <Image className="hero-photo" style={{ objectPosition: hero.position }} src={hero.src} alt={hero.alt} fill sizes="100vw" preload />
                 <div className="wrap">
                     <h1>Pick a city, book a room</h1>
                     <p>Browse made-up hotels, book one and cancel it, or start as an owner and manage your own.</p>

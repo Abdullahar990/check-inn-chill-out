@@ -1,25 +1,26 @@
-// The one place photos come from, keyed by hotel name. A licensed photo replaces a placeholder
-// by saving public/photos/<slug>.webp and pointing `src` (and `alt`) here. Slugs: hero,
-// table-view-house, paulista-rooms, rive-studio, atlantic-shore-inn, night-pool-hotel,
-// trailhead-lodge, canal-kitchen-stay, quiet-corner-hotel.
-const loungers = { src: '/Capetown.png', alt: 'Pool with sun loungers and white umbrellas' };
-const dusk = { src: '/Saopaulo.png', alt: 'White hotel and palm trees beside a still pool at dusk' };
-const lodge = { src: '/Paris.png', alt: 'Wooden lodge beside a pool with loungers' };
-const night = { src: '/pool-night.png', alt: 'Lit pool between hotel buildings at night' };
+// The one place photos come from, keyed by hotel name. Licences and authors: CREDITS.md.
+const photo = (slug, alt, position) => ({ src: `/photos/${slug}.webp`, alt, position });
 
-export const hero = dusk;
+export const hero = photo('hero', 'Sun setting over a rocky coast, with cliffs and breaking waves', '72% 40%');
 
 export const photos = {
-  'Table View House': loungers,
-  'Paulista Rooms': dusk,
-  'Rive Studio': lodge,
-  'Atlantic Shore Inn': loungers,
-  'Night Pool Hotel': night,
-  'Trailhead Lodge': loungers,
-  'Canal Kitchen Stay': lodge,
-  'Quiet Corner Hotel': dusk,
+  'Table View House': photo('table-view-house', "Camps Bay beach below Lion's Head at sunset"),
+  'Paulista Rooms': photo('paulista-rooms', 'Avenue with traffic between tall buildings in Sao Paulo'),
+  'Rive Studio': photo('rive-studio', 'Paris rooftops with the Eiffel Tower in the distance'),
+  'Atlantic Shore Inn': photo('atlantic-shore-inn', 'White sand beach with mountains under cloud'),
+  'Night Pool Hotel': photo('night-pool-hotel', 'Lit outdoor pool at night beside a small pavilion'),
+  'Trailhead Lodge': photo('trailhead-lodge', "Lion's Head peak with a footpath below it and the sea behind"),
+  'Canal Kitchen Stay': photo('canal-kitchen-stay', 'Canal with tree-lined banks seen from a bridge in Paris'),
+  'Quiet Corner Hotel': photo('quiet-corner-hotel', 'Tall buildings in central Sao Paulo seen from above'),
 };
 
-// Hotels that visitors add keep their database image, whatever they are named.
-export const photoFor = (hotel) =>
-  (!hotel.owner_id && photos[hotel.name]) || { src: hotel.image, alt: `Demo photo for ${hotel.name}` };
+// The database only accepts these four image values for hotels that visitors add.
+export const byPath = {
+  '/Capetown.png': photos['Table View House'],
+  '/Saopaulo.png': photos['Paulista Rooms'],
+  '/Paris.png': photos['Rive Studio'],
+  '/pool-night.png': photos['Night Pool Hotel'],
+};
+
+// A visitor's hotel cannot borrow a seeded hotel's photo by taking its name.
+export const photoFor = (hotel) => (!hotel.owner_id && photos[hotel.name]) || byPath[hotel.image];

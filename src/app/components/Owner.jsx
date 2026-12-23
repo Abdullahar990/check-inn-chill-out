@@ -12,10 +12,9 @@ import { supabase, errorText } from '../../lib/supabase';
 import { useLoad } from '../../lib/useLoad';
 import { closeSheet, openSheet } from '../../lib/sheetHistory';
 import { CATEGORIES, isAsleep, plainStay } from '../../lib/view';
-import { photoFor } from '../../data/photos';
+import { byPath, photoFor } from '../../data/photos';
 
 const FACILITIES = { wifi: 'Wifi', spa: 'Spa', food: 'Food', telephone: 'Telephone', gym: 'Gym', kitchen: 'Kitchen' };
-const PHOTOS = ['/Capetown.png', '/Saopaulo.png', '/Paris.png', '/pool-night.png'];
 
 function AddSheet({ onSaved, onClose }) {
     const [error, setError] = useState('');
@@ -68,10 +67,10 @@ function AddSheet({ onSaved, onClose }) {
                 <fieldset>
                     <legend>Photo</legend>
                     <div className="photo-choice">
-                        {PHOTOS.map((src, i) => (
-                            <label key={src}>
-                                <input type="radio" name="image" value={src} defaultChecked={i === 0} />
-                                <Image src={src} alt={`Demo photo ${i + 1}`} width={240} height={180} />
+                        {Object.entries(byPath).map(([path, photo], i) => (
+                            <label key={path}>
+                                <input type="radio" name="image" value={path} defaultChecked={i === 0} />
+                                <Image src={photo.src} alt={photo.alt} width={240} height={180} />
                             </label>
                         ))}
                     </div>

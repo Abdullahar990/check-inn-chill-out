@@ -47,6 +47,7 @@ function DisplayMenu({ buttonRef, open, onClose }) {
                     {Object.entries(CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
             </label>
+            <a className="row" href="https://github.com/Abdullahar990/check-inn-chill-out/blob/main/CREDITS.md">Photo credits</a>
         </div>
     );
 }
