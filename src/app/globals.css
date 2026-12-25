@@ -116,9 +116,7 @@ a.card:active { transform: scale(.985); }
 .field input::placeholder { color: var(--ink-2); opacity: 1; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 10px; }
 
-/* Sheet: corners are concentric (34 outside, 12 padding, 22 inside). It scrolls inside, so the lit edge stays put. */
-.sheet { padding: 0; overflow: hidden; color: var(--ink); }
-.sheet-scroll { max-height: calc(100dvh - 24px); padding: 12px; overflow: auto; border-radius: inherit; }
+/* Sheet contents: corners are concentric (34 outside, 12 padding, 22 inside). The sheet itself is the kit's. */
 .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 4px 12px 12px; }
 .sheet-head h2 { min-width: 0; padding-top: 4px; font-size: clamp(1.5rem, 5vw, 1.9rem); }
 .sheet-head .icon-btn { flex: none; background: var(--glass-press); }
@@ -198,5 +196,4 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
   .top .brand .icon { display: none; }
   .top .brand { padding-left: 8px; }
 }
-.toast { width: max-content; max-width: calc(100vw - 32px); }
 @media (forced-colors: active) { .btn, .card, .panel, .row-card, .note { border: 1px solid CanvasText; } .segmented button[aria-pressed="true"], .tabs a[aria-current] { outline: 2px solid Highlight; } }

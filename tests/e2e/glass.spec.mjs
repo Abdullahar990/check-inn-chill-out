@@ -1,5 +1,5 @@
-import { expectGlassContrast, expectSheetKeyboard, withoutBackdropFilter } from '../checks.mjs';
-import { expect, card, loaded, sheet, start, stay, test } from './fixtures.mjs';
+import { expectBlur, expectGlassContrast, expectNoticeClear, expectScrollbars, expectSheetKeyboard, withoutBackdropFilter } from '../checks.mjs';
+import { expect, card, loaded, once, sheet, start, stay, test } from './fixtures.mjs';
 
 const d = stay();
 
@@ -52,6 +52,66 @@ for (const colorScheme of ['light', 'dark']) {
     });
   }
 }
+
+// Every sheet: its path, and the button that opens it.
+const SHEETS = {
+  'hotel sheet': [`/Details?id=2&in=${d.in}&out=${d.out}`],
+  'confirm sheet': [`/Payment?id=2&in=${d.in}&out=${d.out}`],
+  'add sheet': ['/owner', 'Add hotel'],
+  'edit sheet': ['/owner', /Edit/],
+  'delete sheet': ['/owner', /Delete/],
+  'cancel sheet': ['/UserInfo', 'Cancel booking'],
+};
+const openSheetAt = async (page, db, [path, opener]) => {
+  if (path === '/UserInfo') db.book([...db.profiles.keys()][0], 2, d.in, d.out);
+  await page.goto(path);
+  if (opener) await page.getByRole('button', { name: opener }).first().click();
+  await expect(sheet(page)).toBeVisible();
+};
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`${colorScheme}: the glass still blurs when the lens cannot draw`, async ({ page, db, viewport }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 3200 ? 0 : later(f, ms, ...a)); });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await start(page, { role: 'owner' });
+    await page.goto('/');
+    await loaded(page);
+    await expectBlur(page, 'header.top');
+    await expectBlur(page, 'form.search');
+    await expectBlur(page, '.segmented');
+    if (viewport.width < 700) await expectBlur(page, 'nav.tabs');
+    await page.getByRole('button', { name: 'Display options' }).click();
+    await expectBlur(page, '.menu');
+    for (const how of Object.values(SHEETS)) {
+      await openSheetAt(page, db, how);
+      await expectBlur(page, 'dialog.sheet');
+    }
+    await page.goto(`/Payment?id=3&in=${d.in}&out=${d.out}`);
+    await sheet(page).getByRole('button', { name: /Confirm/ }).click();
+    await expect(page.locator('.toast')).toHaveText('Booked. It is in your trips.');
+    await expectBlur(page, '.toast');
+  });
+}
+
+test('no raw scrollbars on any page or sheet, and sheets stay below the demo notice', async ({ page, db }) => {
+  once();
+  await start(page, { role: 'owner' });
+  db.book([...db.profiles.keys()][0], 2, d.in, d.out);
+  for (const [width, height] of [[390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/', '/signup', '/UserInfo', '/EditInfo', '/owner']) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await expectScrollbars(page);
+    }
+    for (const how of Object.values(SHEETS)) {
+      await openSheetAt(page, db, how);
+      await expectScrollbars(page);
+      await expectNoticeClear(page);
+    }
+  }
+});
 
 test('keyboard: hotel sheet holds focus, Esc returns it', async ({ page }) => {
   await page.goto('/');

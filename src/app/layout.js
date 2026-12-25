@@ -30,7 +30,7 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <p className="demo-banner">Portfolio demo with made-up hotels. <span>No real bookings or payments.</span></p>
+        <p className="demo-banner" data-notice>Portfolio demo with made-up hotels. <span>No real bookings or payments.</span></p>
         <AuthProvider>
           <ToastProvider>
             <Chrome />
