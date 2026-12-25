@@ -24,6 +24,8 @@ export function plainDate(iso) {
   return `${get('weekday')} ${get('day')} ${get('month')} ${get('year')}`;
 }
 
+export const plainRooms = (count) => `${count} ${count === 1 ? 'room' : 'rooms'}`;
+
 export const plainNights = (count) => `${count} ${count === 1 ? 'night' : 'nights'}`;
 
 export const plainStay = (checkIn, checkOut) =>

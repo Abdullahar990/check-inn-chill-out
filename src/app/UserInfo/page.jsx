@@ -68,7 +68,7 @@ function Bookings() {
         reload();
     };
 
-    if (!result) return <Skeleton label="Loading your trips..." />;
+    if (!result) return <Skeleton label="Loading your trips..." rows />;
     if (result.error) {
         const Problem = isAsleep(result) ? AsleepNote : ErrorNote;
         return (

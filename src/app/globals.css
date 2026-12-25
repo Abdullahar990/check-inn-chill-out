@@ -1,9 +1,11 @@
 /* Check INN screens. The material and controls are in src/kit/glass.css. */
 :root { --font: -apple-system, BlinkMacSystemFont, var(--font-inter), "Inter", "Segoe UI", Roboto, sans-serif; }
 
-html { scroll-padding: 100px 0 110px; }
+/* The room for the scrollbar is always kept, so pages do not jump sideways. */
+html { scroll-padding: 100px 0 110px; scrollbar-gutter: stable; }
 /* Focusing something inside a floating bar must not scroll the page. */
 .top-wrap *, .city-bar *, .tabs * { scroll-margin: -100px 0 -110px; }
+p, li, dd { text-wrap: pretty; }
 body { margin: 0; font: 17px/1.5 var(--font); letter-spacing: -.011em; color: var(--ink); background: var(--bg); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(2.6rem, 6.4vw, 5rem); line-height: 1.02; letter-spacing: -.038em; font-weight: 700; text-wrap: balance; }
@@ -12,7 +14,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 a { color: inherit; }
 a.btn { text-decoration: none; }
 .btn:disabled { opacity: .55; cursor: default; }
-.wrap { width: min(1200px, 100% - 40px); margin-inline: auto; }
+.wrap { width: min(1200px, 100% - 28px); margin-inline: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .muted { color: var(--ink-2); }
 .top .icon-btn { flex: none; }
@@ -78,23 +80,33 @@ a.card:active { transform: scale(.985); }
 .card-body strong { font-size: 1.14rem; letter-spacing: -.018em; }
 .card-body .price { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .card-body .place { grid-column: 1 / -1; color: var(--ink-2); }
+/* One hotel on its own gets a wide row, not a lonely narrow card. */
+@media (min-width: 680px) {
+  .card:only-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .card:only-child .card-photo { aspect-ratio: auto; min-height: 280px; }
+  .card:only-child .card-body { align-content: center; }
+}
 /* A narrow card puts the price under the city, so the name keeps the whole line. */
 @container (max-width: 319px) { .card-body:not(.single) .price { order: 1; grid-area: auto; grid-column: 1 / -1; margin-top: 6px; text-align: left; } }
 .status { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 
 .note { display: flex; justify-content: center; gap: 12px; padding: 32px 24px; border-radius: var(--r-card); background: var(--surface); text-align: center; }
+.note .links { justify-content: center; }
 .note > div { display: grid; justify-items: center; gap: 10px; min-width: 0; }
-.note > .icon { margin-top: 3px; }
+/* Above the text, or a message of two lines leaves it floating far off to one side. */
+.note:has(> .icon) { flex-direction: column; align-items: center; }
 .skeleton { min-height: 280px; border-radius: var(--r-card); background: var(--surface-2); }
+.row-list > .skeleton { min-height: 220px; }
 
 /* Trips, hotels, account, start */
 .page { padding: 116px 0 140px; }
 .page h1 { margin-bottom: 28px; font-size: clamp(2.2rem, 5vw, 3.4rem); }
 .page > .note, .page > .grid + .note { margin-bottom: 24px; }
-.narrow { width: min(560px, 100% - 40px); }
+.narrow { width: min(560px, 100% - 28px); }
 .panel { display: grid; gap: 16px; margin-bottom: 24px; padding: 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 .5px var(--line); }
 .panel h2 { font-size: 1.4rem; }
-.panel .note { padding: 14px; background: var(--surface-2); }
+.panel .note { flex-direction: row; align-items: flex-start; justify-content: flex-start; padding: 14px; background: var(--surface-2); text-align: left; }
+.panel .note > div { justify-items: start; }
 .add { margin-bottom: 24px; }
 .row-list { display: grid; gap: 24px; }
 .row-card { display: grid; grid-template-columns: 320px minmax(0, 1fr); border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 .5px var(--line), 0 6px 20px -12px rgb(8 20 30 / .3); overflow: hidden; }
@@ -105,7 +117,8 @@ a.card:active { transform: scale(.985); }
 .sheet h2:focus { outline: 0; } /* focused by code, never by Tab */
 .trip .place { color: var(--ink-2); }
 .trip .price { font-weight: 600; font-variant-numeric: tabular-nums; }
-.trip h2 a { display: inline-block; min-height: 44px; padding: 6px 0; text-decoration: none; }
+/* A 44px target that takes no more room than the line of text. */
+.trip h2 a { display: inline-block; min-height: 44px; margin-block: -8px; padding: 8px 0; text-decoration: none; }
 .trip .btn { justify-self: start; }
 .stay-list li { padding: 10px 0; border-top: 1px solid var(--line); }
 
@@ -123,7 +136,8 @@ a.card:active { transform: scale(.985); }
 .sheet-photo { position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; }
 .sheet-photo img { object-fit: cover; }
 .sheet-copy { display: grid; gap: 8px; padding: 14px 12px 8px; }
-.sheet-copy > p .icon { margin-right: 6px; vertical-align: -4px; }
+.sheet-copy > p:has(> .icon) { display: flex; gap: 6px; }
+.sheet-copy > p > .icon { margin-top: 3px; }
 .sheet-copy .btn { justify-self: start; }
 .facilities { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .facilities li { display: flex; align-items: center; gap: 8px; }
@@ -131,11 +145,11 @@ a.card:active { transform: scale(.985); }
 .quote { display: grid; min-height: 72px; padding: 14px 12px 4px; }
 .quote strong { font-size: 1.14rem; }
 .summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 24px; margin: 4px 8px; padding: 16px; border-radius: 22px; background: var(--glass-press); }
-.summary dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.summary dd { margin: 0; white-space: nowrap; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 8px 6px; }
-.sheet-actions .btn { flex: 1 1 auto; min-height: 52px; white-space: normal; }
+.sheet-actions .btn { flex: 1 1 auto; min-height: 52px; white-space: normal; text-align: center; text-wrap: balance; }
 .sheet .btn-plain { background: var(--glass-press); }
-.sheet .note { justify-content: flex-start; padding: 12px 14px; border-radius: var(--r-control); background: var(--glass-press); text-align: left; }
+.sheet .note { flex-direction: row; align-items: flex-start; justify-content: flex-start; padding: 12px 14px; border-radius: var(--r-control); background: var(--glass-press); text-align: left; }
 .sheet .note > div { justify-items: start; }
 .sheet .skeleton { min-height: 240px; margin: 0 0 8px; border-radius: 22px; background: var(--glass-press); }
 .sheet-form { display: grid; gap: 14px; padding: 0 8px; }
@@ -190,6 +204,7 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
   .top .account { padding: 0 10px; }
   .top .account .icon { display: none; }
   .segmented button { font-size: .8rem; }
+  .summary { gap: 8px 12px; margin-inline: 0; padding: 14px 12px; }
   .tabs { grid-auto-columns: 72px; }
 }
 @media (max-width: 340px) {

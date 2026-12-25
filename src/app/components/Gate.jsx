@@ -23,7 +23,7 @@ export default function Gate({ owner = false, children }) {
         return (
             <Note>
                 <p>This page is for owner accounts. You are signed in as a guest.</p>
-                <p className="links"><Link href="/">Back to hotels</Link><Link href="/UserInfo">Your trips</Link></p>
+                <p className="links"><Link className="btn btn-primary" href="/">Back to hotels</Link><Link className="btn btn-plain" href="/UserInfo">Your trips</Link></p>
             </Note>
         );
     }

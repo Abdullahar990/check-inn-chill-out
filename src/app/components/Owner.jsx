@@ -11,7 +11,7 @@ import { useAuth } from './AuthProvider';
 import { supabase, errorText } from '../../lib/supabase';
 import { useLoad } from '../../lib/useLoad';
 import { closeSheet, openSheet } from '../../lib/sheetHistory';
-import { CATEGORIES, isAsleep, plainStay } from '../../lib/view';
+import { CATEGORIES, isAsleep, plainRooms, plainStay } from '../../lib/view';
 import { byPath, photoFor } from '../../data/photos';
 
 const FACILITIES = { wifi: 'Wifi', spa: 'Spa', food: 'Food', telephone: 'Telephone', gym: 'Gym', kitchen: 'Kitchen' };
@@ -120,7 +120,7 @@ function HotelRow({ hotel, stays, onEdit, onDelete }) {
             </span>
             <div className="row-body">
                 <h2>{hotel.name}</h2>
-                <p className="muted">{hotel.location}, ${hotel.price_usd} a night, {hotel.room_count} rooms</p>
+                <p className="muted">{hotel.location}, ${hotel.price_usd} a night, {plainRooms(hotel.room_count)}</p>
                 <div className="links">
                     <button type="button" className="btn btn-plain" onClick={onEdit}><Pencil className="icon" aria-hidden="true" />Edit<span className="sr-only"> {hotel.name}</span></button>
                     <button type="button" className="btn btn-plain" onClick={onDelete}><Trash2 className="icon" aria-hidden="true" />Delete<span className="sr-only"> {hotel.name}</span></button>
@@ -174,7 +174,7 @@ function Hotels() {
 
     // The list stays on screen while it reloads after a change.
     const content = () => {
-        if (!result) return <Skeleton label="Loading your hotels..." />;
+        if (!result) return <Skeleton label="Loading your hotels..." rows />;
         if (result.error) {
             const Problem = isAsleep(result) ? AsleepNote : ErrorNote;
             return (

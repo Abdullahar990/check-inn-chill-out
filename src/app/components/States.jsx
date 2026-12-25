@@ -16,9 +16,9 @@ export function Note({ role, title, icon: Icon, children }) {
 export const ErrorNote = ({ children }) => <Note role="alert" icon={CircleAlert}>{children}</Note>;
 export const AsleepNote = ({ children }) => <Note role="status" icon={Moon}>{children}</Note>;
 
-export function Skeleton({ label, count = 3 }) {
+export function Skeleton({ label, count = 3, rows = false }) {
     return (
-        <div className="grid" role="status">
+        <div className={rows ? 'row-list' : 'grid'} role="status">
             <span className="sr-only">{label}</span>
             {Array.from({ length: count }, (_, i) => <div key={i} className="skeleton" aria-hidden="true" />)}
         </div>

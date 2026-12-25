@@ -13,7 +13,7 @@ import { ASLEEP_NOTE, loadHotels } from '../../lib/hotels';
 import { useLoad } from '../../lib/useLoad';
 import { MAX_NIGHTS, addDays, firstNight, isDate, nights, stayError, totalPrice } from '../../lib/dates';
 import { closeSheet, openSheet, replaceSheet } from '../../lib/sheetHistory';
-import { plainDate, plainNights } from '../../lib/view';
+import { plainDate, plainNights, plainRooms } from '../../lib/view';
 import { photoFor } from '../../data/photos';
 
 const FACILITIES = {
@@ -59,12 +59,14 @@ function Booking({ hotel, asleep }) {
                     <input type="date" value={checkOut} min={addDays(from, 1)} max={addDays(from, MAX_NIGHTS)} onChange={(e) => choose(checkIn, e.target.value)} />
                 </label>
             </div>
-            <div className="quote" role="status">
-                {invalid || (asleep ? ASLEEP_NOTE
-                    : !free ? 'Checking free rooms...'
+            {/* A sleeping database is already reported above. */}
+            {(invalid || !asleep) && (
+                <div className="quote" role="status">
+                    {invalid || (!free ? 'Checking free rooms...'
                         : free.error ? errorText(free.error)
-                            : <><span>{free.data} of {hotel.room_count} rooms free</span><strong>{plainNights(nights(checkIn, checkOut))}, total ${totalPrice(hotel.price_usd, checkIn, checkOut)}</strong></>)}
-            </div>
+                            : <><span>{free.data} of {plainRooms(hotel.room_count)} free</span><strong>{plainNights(nights(checkIn, checkOut))}, total ${totalPrice(hotel.price_usd, checkIn, checkOut)}</strong></>)}
+                </div>
+            )}
             <div className="sheet-actions">
                 <button type="button" className="btn btn-primary" onClick={reserve} disabled={!ready || asleep || !!invalid || !free?.data}>Reserve</button>
             </div>

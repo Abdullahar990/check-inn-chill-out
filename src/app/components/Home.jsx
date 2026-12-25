@@ -44,7 +44,7 @@ function CityPicker({ city, onPick }) {
     );
 }
 
-function Card({ hotel, stay }) {
+function Card({ hotel, stay, only }) {
     const photo = photoFor(hotel);
     const href = `/Details?id=${hotel.id}${stay}`;
     // A plain click opens the sheet over this page; other clicks open the link as usual.
@@ -56,7 +56,7 @@ function Card({ hotel, stay }) {
     return (
         <a className="card" href={href} onClick={open}>
             <span className="card-photo">
-                <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 679px) 100vw, (max-width: 959px) 50vw, (max-width: 1239px) 33vw, 282px" />
+                <Image src={photo.src} alt={photo.alt} fill sizes={only ? '(max-width: 679px) 100vw, 600px' : '(max-width: 679px) 100vw, (max-width: 959px) 50vw, (max-width: 1239px) 33vw, 282px'} />
             </span>
             <span className="card-body">
                 <strong>{hotel.name}</strong>
@@ -128,7 +128,7 @@ export default function Home() {
                         <Link className="btn btn-plain" href="/">Type: {CATEGORIES[category] ?? category}<X className="icon" aria-hidden="true" /><span className="sr-only">, remove filter</span></Link>
                     </p>
                 )}
-                {!result && <Skeleton label="Loading hotels..." count={6} />}
+                {!result && <Skeleton label="Loading hotels..." count={12} />}
                 {result?.asleep && <AsleepNote>{ASLEEP_NOTE}</AsleepNote>}
                 {result?.failed && (
                     <ErrorNote>
@@ -143,7 +143,7 @@ export default function Home() {
                     </Note>
                 )}
                 <div className="grid">
-                    {hotels.map((hotel) => <Card key={hotel.id} hotel={hotel} stay={stay} />)}
+                    {hotels.map((hotel) => <Card key={hotel.id} hotel={hotel} stay={stay} only={hotels.length === 1} />)}
                 </div>
             </section>
         </main>

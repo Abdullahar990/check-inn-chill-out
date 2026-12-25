@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { cityOf, filterHotels, plainDate, plainStay } from '../src/lib/view.js';
+import { cityOf, filterHotels, plainDate, plainRooms, plainStay } from '../src/lib/view.js';
 import { byPath, hero, photoFor, photos } from '../src/data/photos.js';
 
 const hotels = [
@@ -40,4 +40,10 @@ test('seeded hotels use the photo map, visitor hotels their own image', () => {
   for (const path of ['/Capetown.png', '/Saopaulo.png', '/Paris.png', '/pool-night.png']) assert.ok(existsSync(`public${byPath[path].src}`), path);
   for (const { src, alt } of [...Object.values(photos), hero]) assert.ok(alt && existsSync(`public${src}`), src);
   assert.equal(Object.keys(photos).length, 8);
+});
+
+test('one room is not "1 rooms"', () => {
+  assert.equal(plainRooms(1), '1 room');
+  assert.equal(plainRooms(0), '0 rooms');
+  assert.equal(plainRooms(3), '3 rooms');
 });
