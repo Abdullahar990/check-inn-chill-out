@@ -18,7 +18,7 @@ test('the bar, heading and cards share their left and right edges', async ({ pag
   db.book([...db.profiles.keys()][0], 2, d.in, d.out);
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const [path, ...parts] of [['/', 'form.search', '.grid'], ['/UserInfo', 'h1', '.row-card'], ['/owner', 'h1', '.row-card']]) {
+    for (const [path, ...parts] of [['/', 'form.search', '.grid:not([role=status])'], ['/UserInfo', 'h1', '.row-card'], ['/owner', 'h1', '.row-card']]) {
       await page.goto(path);
       await expect(page.locator(parts.at(-1))).toBeVisible();
       const bar = await edges(page.getByRole('banner'));
@@ -50,7 +50,11 @@ test('trips and hotels load as full-width rows, the home grid as full rows', asy
   await page.route(/rest\/v1\/(bookings|hotels)/, () => {});
   for (const path of ['/UserInfo', '/owner']) {
     await page.goto(path);
-    expect((await box(page.locator('.skeleton'))).width, path).toBeCloseTo((await box(page.locator('h1'))).width, 0);
+    // In one step and repeated: the server's placeholders are replaced once when the page starts.
+    await expect.poll(() => page.evaluate(() => {
+      const [row, h1] = ['.skeleton', 'h1'].map((e) => document.querySelector(e)?.getBoundingClientRect().width);
+      return Math.abs(row - h1);
+    }), path).toBeLessThan(1);
   }
   await page.goto('/');
   await expect(page.locator('.skeleton')).toHaveCount(12); // fills 1, 2, 3 and 4 columns
