@@ -64,6 +64,14 @@ test('at 320px the dates stay whole and the confirm button breaks before the bra
   await expect(dates).toHaveCount(4);
   for (const i of [0, 1]) expect(await lines(dates.nth(i))).toBe(1);
   await expect(sheet(page).getByRole('button', { name: /Confirm/ })).toHaveCSS('text-wrap-style', 'balance');
+  // A wider font than this machine's, as on Linux or Android: the dates stay inside their box.
+  await page.addStyleTag({ content: '* { font-family: Verdana, sans-serif !important }' });
+  const summary = await box(sheet(page).locator('.summary'));
+  for (const i of [0, 1]) {
+    // The text itself: a column that is too narrow lets it spill out of its own box.
+    const right = await dates.nth(i).evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().right; });
+    expect(right).toBeLessThanOrEqual(summary.x + summary.width - 8);
+  }
 });
 
 test('the address pin stays beside a long address', async ({ page, db }) => {

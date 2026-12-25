@@ -1,5 +1,5 @@
 import { expectBlur, expectGlassContrast, expectNoticeClear, expectScrollbars, expectSheetKeyboard, withoutBackdropFilter } from '../checks.mjs';
-import { expect, card, loaded, once, sheet, start, stay, test } from './fixtures.mjs';
+import { expect, card, loaded, sheet, start, stay, test } from './fixtures.mjs';
 
 const d = stay();
 
@@ -94,8 +94,8 @@ for (const colorScheme of ['light', 'dark']) {
   });
 }
 
-test('no raw scrollbars on any page or sheet, and sheets stay below the demo notice', async ({ page, db }) => {
-  once();
+test('no raw scrollbars on any page or sheet, and sheets stay below the demo notice', async ({ page, db, viewport }) => {
+  test.skip(viewport.width < 700, 'sets its own widths');
   await start(page, { role: 'owner' });
   db.book([...db.profiles.keys()][0], 2, d.in, d.out);
   for (const [width, height] of [[390, 844], [320, 640]]) {

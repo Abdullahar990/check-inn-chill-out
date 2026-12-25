@@ -2,7 +2,7 @@
 :root { --font: -apple-system, BlinkMacSystemFont, var(--font-inter), "Inter", "Segoe UI", Roboto, sans-serif; }
 
 /* The room for the scrollbar is always kept, so pages do not jump sideways. */
-html { scroll-padding: 100px 0 110px; scrollbar-gutter: stable; }
+html { scroll-padding: 100px 0 110px; overflow-y: scroll; }
 /* Focusing something inside a floating bar must not scroll the page. */
 .top-wrap *, .city-bar *, .tabs * { scroll-margin: -100px 0 -110px; }
 p, li, dd { text-wrap: pretty; }
@@ -204,7 +204,7 @@ legend { margin-bottom: 6px; padding: 0; font-size: .9rem; font-weight: 600; }
   .top .account { padding: 0 10px; }
   .top .account .icon { display: none; }
   .segmented button { font-size: .8rem; }
-  .summary { gap: 8px 12px; margin-inline: 0; padding: 14px 12px; }
+  .summary { gap: 8px 10px; margin-inline: 0; padding: 14px 12px; font-size: .9rem; }
   .tabs { grid-auto-columns: 72px; }
 }
 @media (max-width: 340px) {
