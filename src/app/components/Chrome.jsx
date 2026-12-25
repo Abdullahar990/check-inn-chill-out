@@ -7,6 +7,7 @@ import { useAuth } from './AuthProvider';
 import { initRefraction } from '../../kit/glass.js';
 import { setTheme, watchTheme } from '../../lib/theme';
 import { CATEGORIES } from '../../lib/view';
+import { isSheetPath } from '@/lib/sheetHistory';
 
 const SECTIONS = { '/UserInfo': 'trips', '/EditInfo': 'account', '/owner': 'hotels', '/AddHotel': 'hotels', '/signup': 'account' };
 
@@ -60,7 +61,7 @@ export default function Chrome() {
     const [seenPath, setSeenPath] = useState(pathname);
     const button = useRef(null);
     const owner = profile?.role === 'owner';
-    const section = SECTIONS[pathname] ?? 'stays';
+    const section = SECTIONS[pathname] ?? (pathname === '/' || pathname.startsWith('/home') || isSheetPath(pathname) ? 'stays' : ''); // '' on an unknown address
     const current = (name) => (section === name ? 'page' : undefined);
     const closeMenu = useState(() => () => setMenu(false))[0];
 

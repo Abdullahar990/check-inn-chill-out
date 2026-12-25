@@ -42,6 +42,7 @@ test.describe('a page that does not exist', () => {
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Back to hotels' })).toHaveClass(/btn/);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
+    await expect(page.locator('[aria-current]')).toHaveCount(0); // no section claims this page
   });
 });
 
@@ -71,6 +72,7 @@ test('at 320px the dates stay whole and the confirm button breaks before the bra
   // A wider font than this machine's, as on Linux or Android: the dates stay inside their box.
   await page.addStyleTag({ content: '* { font-family: Verdana, sans-serif !important }' });
   const summary = await box(sheet(page).locator('.summary'));
+  expect((await box(sheet(page).getByRole('button', { name: /Confirm/ }))).x).toBeCloseTo(summary.x, 0);
   for (const i of [0, 1]) {
     // The text itself: a column that is too narrow lets it spill out of its own box.
     const right = await dates.nth(i).evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().right; });
