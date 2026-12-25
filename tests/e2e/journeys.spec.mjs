@@ -96,3 +96,21 @@ test('a name and role chosen before the page has started are kept', async ({ pag
   await page.getByRole('button', { name: 'Start demo' }).click(); // enabled only once the page has started
   await expect(page).toHaveURL('/owner');
 });
+
+test('a booking made from a sheet over the trips is in the list at once', async ({ page }) => {
+  const book = async (dates) => {
+    await sheet(page).getByLabel('Check-in').fill(dates.in);
+    await sheet(page).getByLabel('Check-out').fill(dates.out);
+    await sheet(page).getByRole('button', { name: 'Reserve' }).click();
+    await sheet(page).getByRole('button', { name: /Confirm/ }).click();
+    await expect(sheet(page)).toHaveCount(0);
+  };
+  await start(page);
+  await page.goto('/Details?id=2');
+  await book(stay());
+  await expect(page.locator('.trip')).toHaveCount(1);
+  await page.locator('.trip').getByRole('link').click();
+  await book(stay(20, 22));
+  await expect(page).toHaveURL('/UserInfo');
+  await expect(page.locator('.trip')).toHaveCount(2);
+});

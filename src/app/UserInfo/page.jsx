@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { CircleCheck, CircleX } from 'lucide-react';
 import Gate from '../components/Gate';
 import { ConfirmSheet } from '../components/Sheet';
@@ -49,6 +50,13 @@ function Bookings() {
         .select('id, check_in, check_out, total_usd, status, rooms(number, hotels(id, name, location, image, owner_id))')
         .eq('guest_id', userId).order('check_in').abortSignal(AbortSignal.timeout(7000)), [userId]);
     const [result, reload] = useLoad(load);
+    // A sheet over this page can add a booking, so the list is read again when the visitor comes back from one.
+    const path = usePathname(), last = useRef(path);
+    useEffect(() => {
+        if (path === last.current) return;
+        last.current = path;
+        if (path === '/UserInfo') reload();
+    }, [path, reload]);
     const [error, setError] = useState('');
     const [cancelling, setCancelling] = useState(null);
 
