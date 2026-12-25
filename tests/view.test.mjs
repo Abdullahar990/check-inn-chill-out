@@ -26,9 +26,11 @@ test('the city is the first part of the location', () => {
 
 test('dates read in plain words, on any time zone', () => {
   process.env.TZ = 'America/Los_Angeles';
-  assert.equal(plainDate('2027-01-01'), 'Fri 1 Jan 2027');
-  assert.equal(plainStay('2027-01-01', '2027-01-02'), 'Fri 1 Jan 2027 to Sat 2 Jan 2027, 1 night');
-  assert.match(plainStay('2026-12-30', '2027-01-02'), /, 3 nights$/);
+  // ~ stands for a space that never breaks
+  const shown = (text) => text.replaceAll('\u00a0', '~');
+  assert.equal(shown(plainDate('2027-01-01')), 'Fri~1~Jan~2027');
+  assert.equal(shown(plainStay('2027-01-01', '2027-01-02')), 'Fri~1~Jan~2027 to Sat~2~Jan~2027, 1~night');
+  assert.match(shown(plainStay('2026-12-30', '2027-01-02')), /, 3~nights$/);
 });
 
 test('seeded hotels use the photo map, visitor hotels their own image', () => {
@@ -43,7 +45,7 @@ test('seeded hotels use the photo map, visitor hotels their own image', () => {
 });
 
 test('one room is not "1 rooms"', () => {
-  assert.equal(plainRooms(1), '1 room');
-  assert.equal(plainRooms(0), '0 rooms');
-  assert.equal(plainRooms(3), '3 rooms');
+  assert.equal(plainRooms(1), '1\u00a0room');
+  assert.equal(plainRooms(0), '0\u00a0rooms');
+  assert.equal(plainRooms(3), '3\u00a0rooms');
 });
