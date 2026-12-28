@@ -103,6 +103,7 @@ export default function Checkout({ hotel, asleep }) {
         if (answer.done) { router.replace(`/Booking?ref=${answer.ref}`); return; }
         if (answer.code === 'price_changed') setTotal(answer.total);
         if (answer.code === 'demo_offered') setMode('demo');
+        if (answer.code === 'card_needed') setMode('test');
         setProblem(answer);
         setBusy(false);
     };

@@ -22,7 +22,8 @@ export function fakeStripe({ port, webhookUrl }) {
   const fake = {
     sessions: new Map(), refunds: [], keys: new Map(), requests: [], events: [],
     down: false, // 'error' answers 500, 'hang' never answers, 'auth' refuses the key
-    webhooks: true, refundStatus: 'succeeded',
+    webhooks: true, refundStatus: 'succeeded', refundDelay: 0,
+    refuse: null, // a code: the next requests are wrong in Stripe's eyes
   };
   const error = (status, type, code, message = code) => ({ status, body: { error: { type, code, message } } });
 
@@ -52,6 +53,7 @@ export function fakeStripe({ port, webhookUrl }) {
   async function answer(method, path, body, query) {
     let m;
     if (method === 'POST' && path === '/v1/checkout/sessions') {
+      if (fake.refuse) return error(400, 'invalid_request_error', fake.refuse);
       const life = body.expires_at - Date.now() / 1000;
       if (life < 1800 || life > 86400) return error(400, 'invalid_request_error', 'expires_at');
       const { price_data: price } = body.line_items[0];
@@ -73,6 +75,7 @@ export function fakeStripe({ port, webhookUrl }) {
       return { body: s };
     }
     if (method === 'POST' && path === '/v1/refunds') {
+      if (fake.refundDelay) await new Promise((done) => setTimeout(done, fake.refundDelay));
       if (![...fake.sessions.values()].some((s) => s.payment_intent === body.payment_intent)) return error(404, 'invalid_request_error', 'resource_missing');
       if (fake.refunds.some((r) => r.payment_intent === body.payment_intent && r.status !== 'failed')) return error(400, 'invalid_request_error', 'charge_already_refunded');
       const r = { id: id('re'), object: 'refund', status: fake.refundStatus, payment_intent: body.payment_intent, metadata: body.metadata ?? {} };
@@ -80,6 +83,7 @@ export function fakeStripe({ port, webhookUrl }) {
       tell('refund.created', r);
       return { body: r };
     }
+    if ((m = path.match(/^\/v1\/refunds\/(\w+)$/))) return { body: fake.refunds.find((r) => r.id === m[1]) };
     if (path === '/v1/refunds') return { body: { object: 'list', data: fake.refunds.filter((r) => r.payment_intent === query.get('payment_intent')).reverse() } };
     return error(404, 'invalid_request_error', 'unknown_path');
   }

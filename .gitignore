@@ -45,3 +45,4 @@ next-env.d.ts
 
 # made by the Supabase CLI
 supabase/.temp/
+sandbox-pictures/

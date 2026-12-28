@@ -3,6 +3,10 @@
 
 alter table checkinn.hotels add column bookable boolean not null default true;
 grant update (bookable) on checkinn.hotels to authenticated;
+-- The names go to Stripe. The older check does not count spaces at the ends.
+alter table checkinn.hotels add constraint short_name check (char_length(name) <= 80 and char_length(location) <= 80);
+-- Counted here, because deleted hotels take their bookings along.
+alter table checkinn.profiles add column holds_started integer not null default 0;
 
 create function checkinn.new_ref() returns text
 language sql volatile set search_path = '' as $$
@@ -22,6 +26,8 @@ alter table checkinn.bookings
   add column stripe_payment_intent text,
   add column stripe_refund_id text,
   add column refund_attempt integer not null default 0,
+  add column stripe_asked_at timestamptz,
+  add column stripe_asks integer not null default 0,
   drop constraint bookings_status_check,
   add constraint bookings_status_check check (status in ('held', 'confirmed', 'expired', 'cancelled')),
   add constraint held_until check (status <> 'held' or hold_expires_at is not null),
@@ -49,10 +55,13 @@ create table checkinn.stripe_events (
   id text primary key,
   created_at timestamptz not null default now()
 );
--- One row: until when Stripe is left alone after it failed.
+-- One row: until when Stripe is left alone after it failed, and how many payment pages were made in these three days.
+-- A sandbox allows 1,000 requests in three days, and one booking takes about four.
 create table checkinn.payment_state (
   only_row boolean primary key default true check (only_row),
-  stripe_down_until timestamptz not null default '-infinity'
+  stripe_down_until timestamptz not null default '-infinity',
+  pages_since timestamptz not null default now(),
+  pages integer not null default 0
 );
 insert into checkinn.payment_state default values;
 alter table checkinn.stripe_events enable row level security;
@@ -96,8 +105,8 @@ $$;
 -- The nights without a free room, for the calendar. At most 100 nights a call.
 create function checkinn.sold_out_nights(p_hotel bigint, p_from date, p_to date) returns setof date
 language sql stable security definer set search_path = '' as $$
-  select d::date from generate_series(p_from, least(p_to, p_from + 100), interval '1 day') d
-  where checkinn.rooms_free(p_hotel, d::date, d::date + 1) = 0;
+  select d::date from generate_series(case when isfinite(p_from) then p_from end, case when isfinite(p_to) then least(p_to, p_from + 100) end, interval '1 day') d
+  where isfinite(p_from) and isfinite(p_to) and checkinn.rooms_free(p_hotel, d::date, d::date + 1) = 0;
 $$;
 
 -- Up to three stays of the same length that are free, nearest first.
@@ -191,7 +200,7 @@ begin
     return jsonb_build_object('code', 'limit');
   end if;
   -- Every try can cost requests at Stripe, which are counted.
-  if (select count(*) from checkinn.bookings where guest_id = p_guest) >= 30 then
+  if (select holds_started from checkinn.profiles where id = p_guest) >= 15 then
     return jsonb_build_object('code', 'too_many');
   end if;
 
@@ -200,6 +209,7 @@ begin
       insert into checkinn.bookings (room_id, guest_id, guest_name, check_in, check_out, total_usd, status, hold_expires_at, idempotency_key)
         values (v_room, p_guest, v_name, p_in, p_out, v_total, 'held', clock_timestamp() + interval '35 minutes', p_key)
         returning * into b;
+      update checkinn.profiles set holds_started = holds_started + 1 where id = p_guest;
       return jsonb_build_object('code', 'held', 'booking', checkinn.booking_json(b));
     exception when exclusion_violation then
       null; -- taken for these dates, try the next room
@@ -222,7 +232,33 @@ language plpgsql security definer set search_path = '' as $$
 begin
   update checkinn.bookings set stripe_session_id = p_session, stripe_url = p_url
     where ref = p_ref and status = 'held' and (stripe_session_id is null or stripe_session_id = p_session);
+  if not found then return false; end if;
+  update checkinn.payment_state set pages = case when pages_since < now() - interval '3 days' then 1 else pages + 1 end,
+    pages_since = case when pages_since < now() - interval '3 days' then now() else pages_since end
+    where only_row;
+  return true;
+end $$;
+
+-- May the server ask Stripe about this booking? Not more often than every three seconds, and 40 times in all.
+create function checkinn.ask_stripe(p_ref text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update checkinn.bookings set stripe_asked_at = clock_timestamp(), stripe_asks = stripe_asks + 1
+    where ref = p_ref and stripe_asks < 40 and (stripe_asked_at is null or stripe_asked_at < clock_timestamp() - interval '3 seconds');
   return found;
+end $$;
+
+-- One refund that is still open and was not looked at for five minutes, so refunds do not depend on their guest coming back.
+create function checkinn.next_refund() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare b checkinn.bookings;
+begin
+  update checkinn.bookings set stripe_asked_at = clock_timestamp(), stripe_asks = stripe_asks + 1 where id = (
+    select id from checkinn.bookings where stripe_asks < 40 and stripe_asked_at < clock_timestamp() - interval '5 minutes'
+      and (payment_status = 'refund_pending' or (payment_status = 'refund_failed' and refund_attempt < 5))
+    order by stripe_asked_at limit 1 for update skip locked)
+    returning * into b;
+  return case when b.id is not null then checkinn.booking_json(b) end;
 end $$;
 
 -- Frees the room at once. A hold that never got a payment page leaves no trace, so its key can be used again.
@@ -281,7 +317,7 @@ begin
         end loop;
       end if;
       if b.status <> 'confirmed' then
-        update checkinn.bookings set payment_status = 'refund_pending', stripe_payment_intent = p_intent, refund_attempt = 1
+        update checkinn.bookings set payment_status = 'refund_pending', stripe_payment_intent = p_intent, refund_attempt = 1, stripe_asked_at = clock_timestamp()
           where id = b.id returning * into b;
       end if;
     end if;
@@ -289,7 +325,7 @@ begin
   return jsonb_build_object('code', b.status, 'booking', checkinn.booking_json(b), 'action', checkinn.booking_json(b) ->> 'action');
 end $$;
 
--- Stripe closed the payment page without a payment.
+-- Stripe closed the payment page without a payment. Without its address nobody asks Stripe about it again.
 create function checkinn.session_expired(p_event text, p_ref text, p_session text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -297,7 +333,8 @@ begin
     insert into checkinn.stripe_events (id) values (p_event) on conflict do nothing;
     if not found then return; end if;
   end if;
-  update checkinn.bookings set status = 'expired' where ref = p_ref and stripe_session_id = p_session and status = 'held';
+  update checkinn.bookings set status = case when status = 'held' then 'expired' else status end, stripe_url = null
+    where ref = p_ref and stripe_session_id = p_session and payment_status = 'unpaid';
 end $$;
 
 -- Full refund until the day before check-in; from the check-in day on a stay cannot be cancelled. Days are UTC.
@@ -312,7 +349,7 @@ begin
     if checkinn.utc_today() >= b.check_in then return jsonb_build_object('code', 'started'); end if;
     update checkinn.bookings set status = 'cancelled',
         payment_status = case when payment_status = 'paid' then 'refund_pending' else payment_status end,
-        refund_attempt = case when payment_status = 'paid' then 1 else 0 end
+        refund_attempt = case when payment_status = 'paid' then 1 else 0 end, stripe_asked_at = clock_timestamp()
       where id = b.id returning * into b;
   elsif b.payment_status = 'refund_failed' and b.refund_attempt < 5 then
     update checkinn.bookings set payment_status = 'refund_pending', stripe_refund_id = null, refund_attempt = refund_attempt + 1
@@ -337,11 +374,11 @@ end $$;
 
 create function checkinn.stripe_down() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select stripe_down_until > now() from checkinn.payment_state;
+  select stripe_down_until > now() or (pages >= 200 and pages_since > now() - interval '3 days') from checkinn.payment_state;
 $$;
 create function checkinn.report_stripe_down() returns void
 language sql security definer set search_path = '' as $$
-  update checkinn.payment_state set stripe_down_until = now() + interval '10 minutes';
+  update checkinn.payment_state set stripe_down_until = now() + interval '10 minutes' where only_row; -- Supabase wants a WHERE
 $$;
 
 -- The one door for the app's server. It opens with a random key of its own, of which only the hash is kept here, so the
@@ -364,6 +401,8 @@ begin
       (p ->> 'out')::date, (p ->> 'total')::integer, (p ->> 'key')::uuid);
     when 'get_booking' then return checkinn.get_booking((p ->> 'guest')::uuid, p ->> 'ref');
     when 'attach_session' then return to_jsonb(checkinn.attach_session(p ->> 'ref', p ->> 'session', p ->> 'url'));
+    when 'ask_stripe' then return to_jsonb(checkinn.ask_stripe(p ->> 'ref'));
+    when 'next_refund' then return checkinn.next_refund();
     when 'release_hold' then return checkinn.release_hold((p ->> 'guest')::uuid, p ->> 'ref');
     when 'confirm_demo' then return checkinn.confirm_demo((p ->> 'guest')::uuid, p ->> 'ref');
     when 'settle_payment' then return checkinn.settle_payment(p ->> 'event', p ->> 'ref', p ->> 'session', p ->> 'intent',

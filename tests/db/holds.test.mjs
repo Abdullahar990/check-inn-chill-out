@@ -69,6 +69,16 @@ test('one live hold per guest: another stay has to end the first', async () => {
   assert.equal((await hold(who, where, { from: 20, to: 21 })).code, 'held');
 });
 
+test('one guest at 12 hotels at the same moment, ten times over: one hold each time', async () => {
+  const places = await Promise.all(Array.from({ length: 12 }, () => hotel(1)));
+  for (let i = 0; i < 10; i++) {
+    const who = await guest();
+    const results = await Promise.all(places.map((where) => hold(who, where, { from: 10 + i * 3, to: 12 + i * 3 })));
+    assert.equal(count(results, 'held'), 1);
+    assert.equal(count(results, 'other_hold'), 11);
+  }
+});
+
 test('a changed price is shown, not charged', async () => {
   const where = await hotel(1, 100), who = await guest();
   await admin.query('update checkinn.hotels set price_usd = 120 where id = $1', [where]);
@@ -148,12 +158,19 @@ test('the limits hold in parallel: 5 bookings, and holds count', async () => {
   assert.equal((await hold(who, places[11], { from: 50, to: 51 })).code, 'limit');
 });
 
-test('an account can try 30 times, so it cannot use up the test account at Stripe', async () => {
+test('an account can start 15 bookings, also when they are deleted, and long names are refused', async () => {
   const where = await hotel(1), who = await guest();
-  const room = await one('select id from checkinn.rooms where hotel_id = $1', [where]);
-  await admin.query(`insert into checkinn.bookings (room_id, guest_id, guest_name, check_in, check_out, total_usd, status)
-    select $1, $2, 'x', $3, $4, 1, 'cancelled' from generate_series(1, 30)`, [room, who, day(1), day(2)]);
+  for (let i = 0; i < 15; i++) await rpc('release_hold', who, (await hold(who, where)).booking.ref);
+  assert.equal(await one('select count(*)::int from checkinn.bookings where guest_id = $1', [who]), 0);
   assert.equal((await hold(who, where)).code, 'too_many');
+  await assert.rejects(admin.query("update checkinn.hotels set name = 'abc' || repeat(' ', 100) where id = $1", [where]), { code: '23514' });
+});
+
+test('endless dates get no endless answer', async () => {
+  const where = await hotel(1);
+  for (const [a, b] of [['infinity', 'infinity'], ['-infinity', 'infinity'], ['-infinity', '-infinity'], [day(1), 'infinity'], [null, null]]) {
+    assert.equal((await admin.query('select checkinn.sold_out_nights($1, $2, $3)', [where, a, b])).rowCount, 0, `${a} ${b}`);
+  }
 });
 
 test('live holds count as taken, ended ones do not; the calendar and the offers agree', async () => {

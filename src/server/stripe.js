@@ -8,7 +8,8 @@ let client;
 // Test keys only. With any other key, or none, there is no Stripe and the demo payment is offered.
 export function stripe() {
   const key = process.env.STRIPE_SECRET_KEY ?? '';
-  if (!/^[sr]k_test_/.test(key) || key.includes('_live_')) {
+  // rkcs_ is the kind that `stripe sandbox create` hands out.
+  if (!/^(sk|rk|rkcs)_test_/.test(key) || key.includes('_live_')) {
     if (key) log('-', 'stripe key refused: not a test key');
     return null;
   }
@@ -26,5 +27,9 @@ export function stripe() {
 // 'demo' when Stripe is not set up, or failed in the last ten minutes. The visitor has no say in it.
 export const paymentMode = async () => (!stripe() || await db('stripe_down') ? 'demo' : 'test');
 
-// No answer at all, so nobody knows whether it happened. Everything else is Stripe's final word on that request.
-export const noAnswer = (error) => ['StripeConnectionError', 'StripeAuthenticationError', 'StripePermissionError', 'StripeRateLimitError'].includes(error?.type);
+// No word on this request, so it may still be asked again as it is: Stripe cannot be reached, does not let us in, or is
+// just working on the same request. Everything else is Stripe's final word on it.
+export const noAnswer = (error) => error?.code === 'idempotency_key_in_use'
+  || ['StripeConnectionError', 'StripeAuthenticationError', 'StripePermissionError', 'StripeRateLimitError'].includes(error?.type);
+// Stripe itself does not work. A request that was wrong says nothing about the next guest's.
+export const isDown = (error) => error?.code !== 'idempotency_key_in_use' && (noAnswer(error) || error?.type === 'StripeAPIError');

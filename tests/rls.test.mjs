@@ -84,7 +84,7 @@ test("the server's functions are closed to every browser", async () => {
     attach_session: { p_ref: b.ref, p_session: 'x', p_url: 'x' }, cancel_booking: { p_guest: bob.id, p_ref: b.ref },
     settle_payment: { p_event: null, p_ref: b.ref, p_session: b.session, p_intent: 'pi', p_amount: b.amount_cents, p_currency: 'usd' },
     session_expired: { p_event: null, p_ref: b.ref, p_session: b.session }, refund_result: { p_event: null, p_ref: b.ref, p_attempt: 1, p_refund: 'x', p_status: 'succeeded' },
-    stripe_down: {}, report_stripe_down: {}, expire_holds: {}, server: { p_key: 'guess', p_call: 'get_booking', p: { guest: bob.id, ref: b.ref } },
+    ask_stripe: { p_ref: b.ref }, next_refund: {}, stripe_down: {}, report_stripe_down: {}, expire_holds: {}, server: { p_key: 'guess', p_call: 'get_booking', p: { guest: bob.id, ref: b.ref } },
   };
   for (const who of [null, alice, bob]) {
     for (const [name, args] of Object.entries(calls)) assert.ok([401, 403].includes((await call(who?.token, 'POST', `rpc/${name}`, args)).status), name);

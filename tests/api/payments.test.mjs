@@ -28,7 +28,11 @@ async function post(who, path, body) {
 }
 const stay = (where, more = {}) => ({ hotel: Number(where), in: day(10), out: day(12), total: 200, key: randomUUID(), mode: 'test', ...more });
 const checkout = (who, where, more) => post(who, 'checkout', stay(where, more));
-const act = (who, ref, what) => post(who, `bookings/${ref}/${what}`);
+const act = async (who, ref, what) => {
+  // Stripe is asked every three seconds at most. The tests do not wait for that, but for the one about it.
+  await admin.query('update checkinn.bookings set stripe_asked_at = null where ref = $1', [ref]);
+  return post(who, `bookings/${ref}/${what}`);
+};
 const sessionOf = async (ref) => (await row(ref)).stripe_session_id;
 const state = async (ref) => { const b = await row(ref); return b && `${b.status} ${b.payment_status}`; };
 const made = () => stripe.requests.filter((r) => r.method === 'POST' && r.path === '/v1/checkout/sessions');
@@ -59,10 +63,11 @@ before(async () => {
 });
 after(async () => { await stopApp(); await stripe.stop(); await close(); });
 beforeEach(async () => {
-  Object.assign(stripe, { down: false, webhooks: true, refundStatus: 'succeeded' });
+  Object.assign(stripe, { down: false, webhooks: true, refundStatus: 'succeeded', refundDelay: 0, refuse: null });
   await stripeUp();
   // Every test starts with guests who have no bookings.
   await admin.query('delete from checkinn.bookings where guest_id = any($1)', [[ann, bob, cat].map((v) => v.id)]);
+  await admin.query('update checkinn.profiles set holds_started = 0');
 });
 
 test('pay: hold, payment page, webhook, booking', async () => {
@@ -113,7 +118,7 @@ test('a changed price is shown first', async () => {
 
 test('bad requests are refused with a fixed code, before anything happens', async () => {
   const where = await hotel(1), before = made().length;
-  for (const bad of [{ in: 'x' }, { in: '2027-02-31' }, { total: -1 }, { total: 1.5 }, { total: '200' }, { hotel: null }, { key: 'abc' }, { key: undefined }]) {
+  for (const bad of [{ in: 'x' }, { in: '2027-02-31' }, { total: -1 }, { total: 1.5 }, { total: '200' }, { hotel: null }, { key: 'abc' }, { key: undefined }, { key: [randomUUID()] }, { in: [day(10)] }]) {
     assert.deepEqual((({ status, code }) => [status, code])(await checkout(ann, where, bad)), [400, 'bad_request'], JSON.stringify(bad));
   }
   assert.equal((await post(ann, 'checkout', '{')).code, 'bad_request');
@@ -320,13 +325,69 @@ test('a temporary failure asks Stripe to send the event again, and then the refu
   assert.equal(await state(ref), 'expired refunded');
 });
 
+test('nobody can use up the requests at Stripe by asking about one booking', async () => {
+  const { ref } = await checkout(ann, await hotel(1));
+  const asked = () => stripe.requests.filter((r) => r.method === 'GET').length;
+  let before = asked();
+  for (let i = 0; i < 20; i++) await post(ann, `bookings/${ref}/confirm`);
+  assert.equal(asked() - before, 1);
+  await act(ann, ref, 'release');
+  before = asked();
+  for (let i = 0; i < 5; i++) assert.equal((await act(ann, ref, 'confirm')).status, 'cancelled');
+  assert.equal(asked(), before, 'a closed page is not asked about again');
+  const other = await booked(ann);
+  Object.assign(stripe, { refundStatus: 'pending', webhooks: false });
+  await act(ann, other, 'cancel');
+  const all = stripe.requests.length;
+  for (let i = 0; i < 20; i++) await post(ann, `bookings/${other}/cancel`);
+  assert.ok(stripe.requests.length - all <= 1);
+});
+
+test('a request that Stripe finds wrong is the problem of one guest, not of all', async () => {
+  stripe.refuse = 'parameter_invalid';
+  const r = await checkout(ann, await hotel(1));
+  assert.deepEqual([r.status, r.code], [500, 'unknown']);
+  assert.equal((await admin.query('select 1 from checkinn.bookings where guest_id = $1', [ann.id])).rowCount, 0, 'the room is free again');
+  stripe.refuse = null;
+  assert.ok((await checkout(bob, await hotel(1))).url);
+});
+
+test('a slow refund that is asked for twice ends as refunded', async () => {
+  const ref = await booked(ann);
+  stripe.refundDelay = 2500;
+  const first = act(ann, ref, 'cancel');
+  await new Promise((done) => setTimeout(done, 200));
+  const second = await act(ann, ref, 'cancel');
+  assert.equal(second.payment, 'refund_pending');
+  assert.equal((await first).payment, 'refunded');
+  assert.equal(await state(ref), 'cancelled refunded');
+  assert.equal(stripe.refunds.filter((r) => r.metadata.ref === ref).length, 1);
+});
+
+test('a waiting refund goes out although its guest never comes back', async () => {
+  const ref = await booked(ann);
+  stripe.down = 'auth';
+  await act(ann, ref, 'cancel');
+  stripe.down = false;
+  await admin.query("update checkinn.bookings set stripe_asked_at = now() - interval '6 minutes' where ref = $1", [ref]);
+  await fetch(`${base}/api/health`);
+  await until(async () => await state(ref) === 'cancelled refunded', 'refunded');
+});
+
+test('a refund whose news got lost is asked about', async () => {
+  const ref = await booked(ann);
+  Object.assign(stripe, { refundStatus: 'pending', webhooks: false });
+  assert.equal((await act(ann, ref, 'cancel')).payment, 'refund_pending');
+  stripe.refunds.at(-1).status = 'succeeded';
+  assert.equal((await act(ann, ref, 'confirm')).payment, 'refunded');
+});
+
 for (const down of ['error', 'auth', 'hang']) {
   test(`Stripe is down (${down}): the room is free again and the demo payment is offered, by the server only`, async () => {
     const where = await hotel(1), before = made().length;
     // The visitor cannot ask for it while Stripe works.
-    const forced = await checkout(bob, where, { mode: 'demo' });
-    assert.ok(forced.url);
-    await act(bob, forced.ref, 'release');
+    assert.equal((await checkout(bob, where, { mode: 'demo' })).code, 'card_needed');
+    assert.equal((await admin.query("select 1 from checkinn.bookings where guest_id = $1", [bob.id])).rowCount, 0);
     stripe.down = down;
     const started = Date.now();
     const r = await checkout(ann, where);

@@ -167,6 +167,42 @@ test('the door of the server opens only with its key, and nothing behind it is o
   }
 });
 
+test('Stripe is asked about a booking every three seconds at most, and 40 times in all', async () => {
+  const b = await paying(await guest(), await hotel(1));
+  const all = await Promise.all(Array.from({ length: 10 }, () => rpc('ask_stripe', b.ref)));
+  assert.equal(all.filter(Boolean).length, 1);
+  await admin.query("update checkinn.bookings set stripe_asked_at = now() - interval '4 seconds' where ref = $1", [b.ref]);
+  assert.equal(await rpc('ask_stripe', b.ref), true);
+  await admin.query("update checkinn.bookings set stripe_asked_at = null, stripe_asks = 40 where ref = $1", [b.ref]);
+  assert.equal(await rpc('ask_stripe', b.ref), false);
+});
+
+test('a refund that waits is handed out once every five minutes', async () => {
+  const who = await guest(), b = await paying(who, await hotel(1));
+  await pay(b);
+  await rpc('cancel_booking', who, b.ref);
+  const wait = () => admin.query("update checkinn.bookings set stripe_asked_at = now() - interval '6 minutes' where ref = $1", [b.ref]);
+  await admin.query("update checkinn.bookings set stripe_asked_at = now() where payment_status like 'refund_%'");
+  assert.equal(await rpc('next_refund'), null);
+  await wait();
+  const all = await Promise.all([1, 2, 3].map(() => rpc('next_refund')));
+  assert.deepEqual(all.filter(Boolean).map((r) => r.ref), [b.ref]);
+  await rpc('refund_result', null, b.ref, 1, 're', 'succeeded');
+  await wait();
+  assert.equal(await rpc('next_refund'), null);
+});
+
+test('200 payment pages in three days are the most, then it is demo payments', async () => {
+  await admin.query('update checkinn.payment_state set pages = 199, pages_since = now()');
+  assert.equal(await rpc('stripe_down'), false);
+  await paying(await guest(), await hotel(1));
+  assert.equal(await rpc('stripe_down'), true);
+  await admin.query("update checkinn.payment_state set pages_since = now() - interval '73 hours'");
+  assert.equal(await rpc('stripe_down'), false);
+  await paying(await guest(), await hotel(1));
+  assert.equal(await one('select pages from checkinn.payment_state'), 1);
+});
+
 test('after a failure Stripe is left alone for a while', async () => {
   assert.equal(await rpc('stripe_down'), false);
   await rpc('report_stripe_down');

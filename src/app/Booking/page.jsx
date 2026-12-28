@@ -53,7 +53,8 @@ function Result({ reference, back, left }) {
     const once = useRef(false);
 
     const ask = useCallback(async (what) => {
-        const next = await api(`bookings/${reference}/${what}`);
+        // Nothing but a reference may get into the address that is asked.
+        const next = /^[0-9A-F]{12}$/.test(reference) ? await api(`bookings/${reference}/${what}`) : { failed: true, code: 'not_found' };
         // What is on screen stays there when a later question gets no answer.
         setAnswer((old) => (next.failed && old && !old.failed ? { ...old, problem: next } : next));
         return next;
@@ -129,7 +130,7 @@ function Result({ reference, back, left }) {
                     <dt>Amount</dt><dd>{plainMoney(b.total)}</dd>
                     <dt>Payment</dt><dd>{open ? 'Not paid yet' : plainPayment(b.payment)}</dd>
                 </dl>
-                {refunding(b) && <p>Refund is being processed. It is sent again by itself when you open this page.</p>}
+                {refunding(b) && <p>Refund is being processed. The stay is cancelled either way, and this page shows when the money is back.</p>}
                 {(open || (booked && utcToday() < b.in)) && <RefundRule checkIn={b.in} />}
                 <div className="links no-print">
                     {open && b.url && <a className="btn btn-primary" href={b.url}>Finish payment</a>}

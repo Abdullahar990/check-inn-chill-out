@@ -72,13 +72,13 @@ function Bookings() {
     const [problem, setProblem] = useState(null);
     const [cancelling, setCancelling] = useState(null);
 
-    // A refund that did not go out is asked for once more, once per visit to this page.
+    // An open refund is looked after once per visit to this page.
     const asked = useRef(false);
     useEffect(() => {
         const waiting = result?.data?.filter((b) => ['refund_pending', 'refund_failed'].includes(b.payment_status)) ?? [];
         if (asked.current || !waiting.length) return;
         asked.current = true;
-        Promise.all(waiting.map((b) => api(`bookings/${b.ref}/cancel`))).then(reload);
+        Promise.all(waiting.map((b) => api(`bookings/${b.ref}/confirm`))).then(reload);
     }, [result, reload]);
 
     const cancel = async () => {

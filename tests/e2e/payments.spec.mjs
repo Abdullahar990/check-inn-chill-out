@@ -176,7 +176,7 @@ test('a refund that does not work yet: shown as being processed, and asked for a
   const before = db.calls.length;
   await page.goto('/UserInfo');
   await expect(page.locator('.trip')).toContainText('Refund is being processed');
-  await expect.poll(() => db.calls.slice(before).filter((c) => c.path.endsWith('/cancel')).length).toBe(1);
+  await expect.poll(() => db.calls.slice(before).filter((c) => c.path.endsWith('/confirm')).length).toBe(1);
 });
 
 test('the check-in day has come: no cancel button, and a refusal is explained', async ({ page, db }) => {

@@ -3,7 +3,7 @@ import { plainNights } from '../lib/view.js';
 import { nights } from '../lib/dates.js';
 import { db } from './db.js';
 import { Fail, log } from './http.js';
-import { noAnswer, paymentMode, stripe } from './stripe.js';
+import { isDown, noAnswer, paymentMode, stripe } from './stripe.js';
 
 const APP = 'checkinn';
 
@@ -55,6 +55,8 @@ export async function checkout(id, guest, stay, seen, origin) {
   const mode = await paymentMode();
   // The guest has to see that it is a demo payment before it counts as one.
   if (mode === 'demo' && seen !== 'demo') throw new Fail('demo_offered');
+  // And nobody who was promised a demo payment lands on a page that asks for a card.
+  if (mode === 'test' && seen === 'demo') throw new Fail('card_needed');
   const hold = () => db('hold_room', { guest, ...stay });
   let r = await hold();
   if (r.code === 'other_hold') {
@@ -81,8 +83,10 @@ export async function checkout(id, guest, stay, seen, origin) {
   } catch (error) {
     if (error instanceof Fail) throw error;
     if (error.code === 'idempotency_key_in_use') return { ref: b.ref, url: await otherUrl(guest, b.ref) };
-    log(id, 'stripe down', { type: error.type, reason: error.code });
-    await Promise.all([db('release_hold', { guest, ref: b.ref }), db('report_stripe_down')]);
+    log(id, 'no payment page', { type: error.type ?? error.name, reason: error.code });
+    await db('release_hold', { guest, ref: b.ref });
+    if (!isDown(error)) throw new Fail('unknown', 500);
+    await db('report_stripe_down');
     throw new Fail('demo_offered');
   }
 }
@@ -126,17 +130,41 @@ export async function settle(id, session, event = null) {
   if (r.action === 'refund') await refund(id, r.booking);
 }
 
+// Brings an open refund forward: starts the next try, sends one that never went out, or asks how it is going.
+async function mendRefund(id, booking) {
+  let b = booking;
+  if (b.payment_status === 'refund_failed') b = (await db('cancel_booking', { guest: b.guest_id, ref: b.ref })).booking;
+  if (b.payment_status !== 'refund_pending') return;
+  if (!b.stripe_refund_id) return refund(id, b);
+  const now = await stripe().refunds.retrieve(b.stripe_refund_id);
+  await db('refund_result', { event: null, ref: b.ref, attempt: b.refund_attempt, refund: now.id, status: now.status });
+}
+
+const refundOpen = (b) => ['refund_pending', 'refund_failed'].includes(b.payment_status);
+
+// Lets every visit push one waiting refund of anybody. Nothing here may disturb the visit itself.
+export async function sweep(id) {
+  try {
+    const b = stripe() && await db('next_refund');
+    if (b) await mendRefund(id, b);
+  } catch (error) {
+    log(id, 'refund waits', { type: error.type ?? error.name });
+  }
+}
+
+async function askSession(id, b) {
+  const session = await stripe().checkout.sessions.retrieve(b.stripe_session_id);
+  if (session.payment_status === 'paid') await settle(id, session);
+  else if (session.status === 'expired') await db('session_expired', { event: null, ref: b.ref, session: session.id });
+}
+
 // Asks Stripe what happened, so a booking is right even when no webhook ever comes.
 export async function refresh(id, guest, ref) {
-  let b = await find(guest, ref);
-  // Starts the next try of a refund that failed.
-  if (b.payment_status === 'refund_failed') b = (await db('cancel_booking', { guest, ref })).booking;
+  const b = await find(guest, ref);
+  const open = (b.payment_status === 'unpaid' && b.stripe_url) || refundOpen(b);
+  if (!open || !stripe() || !await db('ask_stripe', { ref })) return toGuest(b);
   try {
-    if (b.payment_status === 'unpaid' && b.stripe_session_id && stripe()) {
-      const session = await stripe().checkout.sessions.retrieve(b.stripe_session_id);
-      if (session.payment_status === 'paid') await settle(id, session);
-      else if (session.status === 'expired') await db('session_expired', { event: null, ref, session: session.id });
-    } else if (b.action === 'refund' && stripe()) await refund(id, b);
+    await (refundOpen(b) ? mendRefund(id, b) : askSession(id, b));
   } catch (error) {
     if (error instanceof Fail || !error.type) throw error;
     log(id, 'could not ask stripe', { type: error.type });
@@ -146,17 +174,19 @@ export async function refresh(id, guest, ref) {
 
 // The payment page is closed first, then the room is free. Money that still arrives finds the booking cancelled and goes back.
 async function giveUp(id, guest, b) {
+  let closed = false;
   if (b.stripe_session_id && stripe()) {
     try {
-      await stripe().checkout.sessions.expire(b.stripe_session_id);
+      closed = (await stripe().checkout.sessions.expire(b.stripe_session_id)).status === 'expired';
     } catch (error) {
       if (!error.type) throw error;
       log(id, 'session not closed', { type: error.type });
       // Closed already, or paid in this very moment. Then the stay is booked, and cancelling it is a new decision.
-      if (!noAnswer(error)) await refresh(id, guest, b.ref);
+      if (!noAnswer(error)) await askSession(id, b).catch((e) => { if (!e.type) throw e; });
     }
   }
   await db('release_hold', { guest, ref: b.ref });
+  if (closed) await db('session_expired', { event: null, ref: b.ref, session: b.stripe_session_id });
 }
 
 export async function release(id, guest, ref) {
@@ -172,9 +202,10 @@ export async function cancel(id, guest, ref) {
   const r = await db('cancel_booking', { guest, ref });
   if (r.code === 'not_found') throw new Fail('not_found', 404);
   if (r.code === 'started') throw new Fail('started');
-  if (r.booking.action === 'refund' && stripe()) {
+  // The first time at once; pressed again, not more often than Stripe may be asked.
+  if (refundOpen(r.booking) && stripe() && (b.status === 'confirmed' || await db('ask_stripe', { ref }))) {
     // The stay is cancelled either way. A refund that did not go out is shown as such and asked for again.
-    try { await refund(id, r.booking); } catch (error) { log(id, 'refund waits', { type: error.type ?? error.name }); }
+    try { await mendRefund(id, r.booking); } catch (error) { log(id, 'refund waits', { type: error.type ?? error.name }); }
   }
   return toGuest(await find(guest, ref));
 }

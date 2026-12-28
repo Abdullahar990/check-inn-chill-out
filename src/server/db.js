@@ -31,6 +31,8 @@ export async function db(call, args = {}) {
 // The guest behind a browser's token, asked from Supabase, so a deleted account is out at once.
 export async function getGuest(token) {
   const res = await ask('/auth/v1/user', { headers: { apikey, Authorization: `Bearer ${token}` } });
-  if (res.status >= 500) throw new Fail('asleep', 503);
-  return res.ok ? (await res.json()).id : null;
+  if (res.ok) return (await res.json()).id;
+  // Only a clear no signs the guest out: an anonymous account cannot be signed in again.
+  if (res.status === 401 || res.status === 403) return null;
+  throw new Fail('asleep', 503);
 }

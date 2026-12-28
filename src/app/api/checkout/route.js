@@ -9,6 +9,6 @@ const whole = (n) => Number.isSafeInteger(n) && n > 0 && n < 1e9;
 
 export const POST = guestRoute(async ({ id, guest, request }) => {
   const { hotel, in: from, out: to, total, key, mode } = await readJson(request);
-  if (!whole(hotel) || !whole(total) || !isDate(from) || !isDate(to) || !UUID.test(key)) throw new Fail('bad_request', 400);
+  if (!whole(hotel) || !whole(total) || !isDate(from) || !isDate(to) || typeof key !== 'string' || !UUID.test(key)) throw new Fail('bad_request', 400);
   return checkout(id, guest, { hotel, in: from, out: to, total, key }, mode, origin(request));
 });
