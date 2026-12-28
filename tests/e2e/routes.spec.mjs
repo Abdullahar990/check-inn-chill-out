@@ -1,10 +1,10 @@
-import { expect, card, loaded, sheet, start, stay, test } from './fixtures.mjs';
+import { expect, card, loaded, setDates, sheet, start, stay, test } from './fixtures.mjs';
 
 test('a hotel link opens directly; Close leaves the sheet', async ({ page }) => {
   const d = stay();
   await page.goto(`/Details?id=2&in=${d.in}&out=${d.out}`);
   await expect(sheet(page).getByRole('heading', { name: 'Paulista Rooms' })).toBeVisible();
-  await expect(sheet(page).getByLabel('Check-in')).toHaveValue(d.in);
+  await expect(sheet(page)).toContainText('2 nights, total $160');
   await sheet(page).getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL('/');
@@ -33,8 +33,7 @@ test('changed dates are in the URL, and /Payment has a way back', async ({ page 
   await sheet(page).getByRole('button', { name: 'Change dates' }).click();
   await expect(page).toHaveURL(`/Details?id=2&in=${d.in}&out=${d.out}`);
   const later = stay(20, 23);
-  await sheet(page).getByLabel('Check-in').fill(later.in);
-  await sheet(page).getByLabel('Check-out').fill(later.out);
+  await setDates(page, later);
   await expect(page).toHaveURL(`/Details?id=2&in=${later.in}&out=${later.out}`);
   await sheet(page).getByRole('button', { name: 'Reserve' }).click();
   await page.goBack();
@@ -79,7 +78,7 @@ test('unknown hotel, malformed id and bad dates say so', async ({ page }) => {
   await start(page);
   await page.goto('/Payment?id=2&in=2020-01-01&out=2020-01-02');
   await expect(sheet(page).getByRole('alert')).toHaveText('Choose a stay of 1 to 14 nights, starting today or later.');
-  await expect(sheet(page).getByRole('button', { name: /Confirm/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: /^Pay/ })).toHaveCount(0);
   await page.goto('/Details?id=2&in=nonsense&out=2020-02-31');
   await expect(sheet(page)).toContainText('1 night, total $80');
 });

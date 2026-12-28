@@ -6,6 +6,9 @@ export const supabase = createClient(
   { db: { schema: 'checkinn' } },
 );
 
-// P0001 messages are written for users; anything else stays generic.
-export const errorText = (error) =>
-  error?.code === 'P0001' ? error.message : 'Something went wrong. Please try again later.';
+// P0001 messages are written for users. Without a code the request never got an answer.
+export const errorText = (error) => {
+  if (error?.code === 'P0001') return error.message;
+  if (!error?.code) return 'The connection broke, so this may not have been saved. Reload the page to see how it stands.';
+  return 'The database refused this. Reload the page and try again.';
+};

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { Inter } from "next/font/google";
 import "../kit/glass.css";
 import "./globals.css";
@@ -12,7 +13,7 @@ import { themeScript } from "../lib/theme";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], preload: false });
 
 const title = "Check INN, Chill Out: hotel booking demo";
-const description = "A portfolio demo of hotel booking with made-up hotels. No real bookings or payments.";
+const description = "A portfolio demo of hotel booking with made-up hotels. Test payments only.";
 
 export const metadata = {
   metadataBase: new URL("https://abdullah-check-inn.vercel.app"),
@@ -30,11 +31,17 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <p className="demo-banner" data-notice>Portfolio demo with made-up hotels. <span>No real bookings or payments.</span></p>
+        <p className="demo-banner" data-notice>Portfolio demo with made-up hotels. <span>Test payments only.</span></p>
         <AuthProvider>
           <ToastProvider>
             <Chrome />
             {children}
+            <footer className="footer">
+              <div className="wrap">
+                <p>Check INN is a student portfolio demo. The hotels are made up, payments use test cards, and demo accounts are deleted after 24 hours.</p>
+                <p className="links"><Link href="/">Stays</Link><Link href="/UserInfo">Trips</Link><a href="https://github.com/Abdullahar990/check-inn-chill-out">Source code</a><a href="https://github.com/Abdullahar990/check-inn-chill-out/blob/main/CREDITS.md">Photo credits</a></p>
+              </div>
+            </footer>
             <Suspense>
               <HotelSheet />
             </Suspense>

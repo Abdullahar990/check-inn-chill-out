@@ -41,7 +41,11 @@ jobs:
         with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: ./scripts/test-db.sh
+      - run: npm run test:db
       - run: npm run test:rls
+      # The built app with this database and a fake Stripe.
+      - run: npm run build
+      - run: npm run test:api
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 50

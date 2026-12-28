@@ -7,19 +7,18 @@ const url = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0
 assert.ok(['127.0.0.1', 'localhost'].includes(new URL(url).hostname), 'these tests change data: local databases only');
 pg.types.setTypeParser(1082, (date) => date); // dates stay 'YYYY-MM-DD'
 
-export const admin = new pg.Pool({ connectionString: url, max: 5 });
-export const server = new pg.Pool({ connectionString: url, max: 25, options: '-c role=checkinn_server' });
-export const close = () => Promise.all([admin.end(), server.end()]);
+export const admin = new pg.Pool({ connectionString: url, max: 25 });
+export const close = () => admin.end();
 
-export const one = async (sql, args, pool = admin) => Object.values((await pool.query(sql, args)).rows[0] ?? {})[0];
+export const one = async (sql, args) => Object.values((await admin.query(sql, args)).rows[0] ?? {})[0];
 export const row = async (ref) => (await admin.query('select * from checkinn.bookings where ref = $1', [ref])).rows[0];
 export const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
-// Calls a function as the server's role. Like the server, it tries again when Postgres asks for it.
+// Like the app's server, it tries again when Postgres asks for it.
 export async function rpc(name, ...args) {
   for (let left = 3; ; left--) {
     try {
-      return await one(`select checkinn.${name}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args, server);
+      return await one(`select checkinn.${name}(${args.map((_, i) => `$${i + 1}`).join(', ')})`, args);
     } catch (error) {
       if (!left || !['40P01', '40001', '23505'].includes(error.code)) throw error;
     }

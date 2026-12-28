@@ -1,15 +1,6 @@
 -- Holds, payments and refunds. Additive: the page that is live while this is applied keeps working.
 -- The next migration takes away what only that old page needs.
 
--- The app's server uses this role. It can run the functions granted at the end and nothing else.
-do $$ begin
-  if not exists (select from pg_roles where rolname = 'checkinn_server') then
-    create role checkinn_server nologin noinherit;
-  end if;
-end $$;
-grant checkinn_server to authenticator;
-grant usage on schema checkinn to checkinn_server;
-
 alter table checkinn.hotels add column bookable boolean not null default true;
 grant update (bookable) on checkinn.hotels to authenticated;
 
@@ -85,6 +76,21 @@ create function checkinn.availability(p_in date, p_out date) returns table (hote
 language sql stable security definer set search_path = '' as $$
   select h.id, checkinn.rooms_free(h.id, p_in, p_out) from checkinn.hotels h
   where h.listed or h.owner_id = auth.uid();
+$$;
+
+-- When the first room could come free again: every stay in its way is only a hold. Null when none could.
+create function checkinn.next_release(p_hotel bigint, p_in date, p_out date) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  select min(x.free_at) from (
+    select max(b.hold_expires_at) free_at from checkinn.rooms r join checkinn.bookings b on b.room_id = r.id
+    where r.hotel_id = p_hotel and b.status in ('held', 'confirmed')
+      and daterange(b.check_in, b.check_out) && daterange(p_in, p_out)
+    group by r.id having bool_and(b.status = 'held')) x;
+$$;
+create function checkinn.held_until(p_hotel bigint, p_in date, p_out date) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  select checkinn.next_release(h.id, p_in, p_out) from checkinn.hotels h
+  where h.id = p_hotel and p_out > p_in and (h.listed or h.owner_id = auth.uid());
 $$;
 
 -- The nights without a free room, for the calendar. At most 100 nights a call.
@@ -200,12 +206,7 @@ begin
     end;
   end loop;
 
-  -- The first room that could come free: every stay in its way is only a hold.
-  select min(x.free_at) into v_free from (
-    select max(o.hold_expires_at) free_at from checkinn.rooms r join checkinn.bookings o on o.room_id = r.id
-    where r.hotel_id = p_hotel and o.status in ('held', 'confirmed')
-      and daterange(o.check_in, o.check_out) && daterange(p_in, p_out)
-    group by r.id having bool_and(o.status = 'held')) x;
+  v_free := checkinn.next_release(p_hotel, p_in, p_out);
   return case when v_free is null then jsonb_build_object('code', 'sold_out')
     else jsonb_build_object('code', 'last_room_held', 'free_at', v_free) end;
 end $$;
@@ -343,6 +344,40 @@ language sql security definer set search_path = '' as $$
   update checkinn.payment_state set stripe_down_until = now() + interval '10 minutes';
 $$;
 
+-- The one door for the app's server. It opens with a random key of its own, of which only the hash is kept here, so the
+-- server needs no key that could read the other demos in this project. Everything behind it is closed to the browser.
+-- The key is set by hand, never in a file:  npm run server-key
+create table checkinn.server_key (
+  only_row boolean primary key default true check (only_row),
+  hash bytea not null
+);
+alter table checkinn.server_key enable row level security;
+
+create function checkinn.server(p_key text, p_call text, p jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from checkinn.server_key where hash = sha256(convert_to(p_key, 'UTF8'))) then
+    raise exception 'Not allowed.' using errcode = '42501';
+  end if;
+  case p_call
+    when 'hold_room' then return checkinn.hold_room((p ->> 'guest')::uuid, (p ->> 'hotel')::bigint, (p ->> 'in')::date,
+      (p ->> 'out')::date, (p ->> 'total')::integer, (p ->> 'key')::uuid);
+    when 'get_booking' then return checkinn.get_booking((p ->> 'guest')::uuid, p ->> 'ref');
+    when 'attach_session' then return to_jsonb(checkinn.attach_session(p ->> 'ref', p ->> 'session', p ->> 'url'));
+    when 'release_hold' then return checkinn.release_hold((p ->> 'guest')::uuid, p ->> 'ref');
+    when 'confirm_demo' then return checkinn.confirm_demo((p ->> 'guest')::uuid, p ->> 'ref');
+    when 'settle_payment' then return checkinn.settle_payment(p ->> 'event', p ->> 'ref', p ->> 'session', p ->> 'intent',
+      (p ->> 'amount')::integer, p ->> 'currency');
+    when 'session_expired' then perform checkinn.session_expired(p ->> 'event', p ->> 'ref', p ->> 'session');
+    when 'cancel_booking' then return checkinn.cancel_booking((p ->> 'guest')::uuid, p ->> 'ref');
+    when 'refund_result' then perform checkinn.refund_result(p ->> 'event', p ->> 'ref', (p ->> 'attempt')::integer, p ->> 'refund', p ->> 'status');
+    when 'stripe_down' then return to_jsonb(checkinn.stripe_down());
+    when 'report_stripe_down' then perform checkinn.report_stripe_down();
+    else raise exception 'No such call.' using errcode = '42883';
+  end case;
+  return null;
+end $$;
+
 -- ---------- Owners ----------
 
 -- A stay with money in it, being paid, or still to come is not deleted with its hotel.
@@ -413,14 +448,10 @@ end $$;
 
 revoke execute on all functions in schema checkinn from public, anon, authenticated;
 grant execute on function checkinn.rooms_free(bigint, date, date), checkinn.availability(date, date),
-  checkinn.sold_out_nights(bigint, date, date), checkinn.free_near(bigint, date, date) to anon, authenticated;
+  checkinn.sold_out_nights(bigint, date, date), checkinn.free_near(bigint, date, date),
+  checkinn.held_until(bigint, date, date) to anon, authenticated;
 grant execute on function checkinn.create_profile(text, text), checkinn.book_hotel(bigint, date, date) to authenticated;
-grant execute on function
-  checkinn.hold_room(uuid, bigint, date, date, integer, uuid), checkinn.get_booking(uuid, text),
-  checkinn.attach_session(text, text, text), checkinn.release_hold(uuid, text), checkinn.confirm_demo(uuid, text),
-  checkinn.settle_payment(text, text, text, text, integer, text), checkinn.session_expired(text, text, text),
-  checkinn.cancel_booking(uuid, text), checkinn.refund_result(text, text, integer, text, text),
-  checkinn.stripe_down(), checkinn.report_stripe_down() to checkinn_server;
+grant execute on function checkinn.server(text, text, jsonb) to anon, authenticated;
 
 -- The backup for holds nobody comes back to. A new hold also clears the old ones of its hotel first.
 select cron.schedule('checkinn-expire-holds', '*/5 * * * *', 'select checkinn.expire_holds()');

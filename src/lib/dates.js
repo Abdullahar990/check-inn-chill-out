@@ -14,9 +14,12 @@ export const isDate = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(
 // The database checks against the UTC date, which can be a day ahead of the local one.
 export function firstNight(now = new Date()) {
   const local = today(now);
-  const inUtc = now.toISOString().slice(0, 10);
+  const inUtc = utcToday(now);
   return local > inUtc ? local : inUtc;
 }
+
+// Refunds and check-in days follow the UTC date everywhere, as the database does.
+export const utcToday = (now = new Date()) => now.toISOString().slice(0, 10);
 
 export const addDays = (iso, days) => new Date(utc(iso) + days * DAY).toISOString().slice(0, 10);
 
@@ -24,7 +27,7 @@ export const nights = (checkIn, checkOut) => Math.round((utc(checkOut) - utc(che
 
 export const totalPrice = (price, checkIn, checkOut) => price * nights(checkIn, checkOut);
 
-// Mirrors the limits in checkinn.book_hotel. Returns '' when the stay is fine.
+// Mirrors the limits in checkinn.hold_room. Returns '' when the stay is fine.
 export function stayError(checkIn, checkOut, now = firstNight()) {
   if (!isDate(checkIn) || !isDate(checkOut)) return 'Choose a check-in and a check-out date.';
   const count = nights(checkIn, checkOut);

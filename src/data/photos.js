@@ -1,3 +1,5 @@
+import { gallery } from './gallery.js';
+
 // The one place photos come from, keyed by hotel name. Licences and authors: CREDITS.md.
 const photo = (slug, alt, position) => ({ src: `/photos/${slug}.webp`, alt, position });
 
@@ -24,3 +26,8 @@ export const byPath = {
 
 // A visitor's hotel cannot borrow a seeded hotel's photo by taking its name.
 export const photoFor = (hotel) => (!hotel.owner_id && photos[hotel.name]) || byPath[hotel.image];
+
+export const photosFor = (hotel) => {
+  const main = photoFor(hotel);
+  return [main, ...((!hotel.owner_id && gallery[main.src.slice(8, -5)]) || [])];
+};

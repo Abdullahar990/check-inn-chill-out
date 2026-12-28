@@ -161,6 +161,7 @@ test('live holds count as taken, ended ones do not; the calendar and the offers 
   const free = (a, b) => one('select checkinn.rooms_free($1, $2, $3)', [where, day(a), day(b)]);
   const { ref } = (await hold(who, where)).booking;
   assert.equal(await free(10, 12), 0);
+  assert.ok(await one('select checkinn.held_until($1, $2, $3)', [where, day(11), day(13)]) > new Date());
   assert.equal(await free(12, 13), 1, 'the day of leaving is free again');
   assert.equal(await one('select free from checkinn.availability($1, $2) where hotel_id = $3', [day(10), day(12), where]), 0);
   const nights = (await admin.query('select checkinn.sold_out_nights($1, $2, $3) d', [where, day(8), day(14)])).rows.map((r) => r.d);

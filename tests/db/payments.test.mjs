@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
-import { admin, close, day, endHold, guest, guests, hold, hotel, one, pay, paying, row, rpc, server } from './pool.mjs';
+import { admin, close, day, endHold, guest, guests, hold, hotel, one, pay, paying, row, rpc } from './pool.mjs';
 
 after(close);
 const state = async (ref) => { const b = await row(ref); return `${b.status} ${b.payment_status}`; };
@@ -140,12 +140,31 @@ test("another guest's booking is the same as none", async () => {
   assert.equal(await state(mine.ref), 'held unpaid');
 });
 
-test("the server's role can run its functions and nothing else", async () => {
-  for (const sql of ['select * from checkinn.bookings', 'select * from checkinn.profiles', 'select * from auth.users',
-    "update checkinn.bookings set status = 'confirmed'", 'select checkinn.expire_holds()', "select checkinn.create_profile('abc', 'guest')"]) {
-    await assert.rejects(server.query(sql), { code: '42501' }, sql);
+test('the door of the server opens only with its key, and nothing behind it is open to the browser', async () => {
+  const key = randomUUID(), who = await guest();
+  const as = async (role, sql, args) => {
+    const c = await admin.connect();
+    try { await c.query(`set role ${role}`); return await c.query(sql, args); } finally { await c.query('reset role').catch(() => {}); c.release(); }
+  };
+  await admin.query('delete from checkinn.server_key');
+  const knock = (k, call, args = {}) => as('anon', 'select checkinn.server($1, $2, $3) r', [k, call, args]);
+  await assert.rejects(knock(key, 'stripe_down'), { code: '42501' }, 'no key is set yet');
+  await admin.query("insert into checkinn.server_key (hash) values (sha256(convert_to($1, 'UTF8')))", [key]);
+  for (const wrong of [null, '', 'x', `${key} `]) await assert.rejects(knock(wrong, 'stripe_down'), { code: '42501' });
+  assert.equal((await knock(key, 'stripe_down')).rows[0].r, false);
+  await assert.rejects(knock(key, 'expire_holds'), { code: '42883' });
+  const b = (await knock(key, 'hold_room', { guest: who, hotel: await hotel(1), in: day(10), out: day(12), total: 200, key: randomUUID() })).rows[0].r;
+  assert.equal(b.code, 'held');
+
+  const open = ['availability', 'create_profile', 'free_near', 'held_until', 'rooms_free', 'server', 'sold_out_nights'];
+  for (const role of ['anon', 'authenticated']) {
+    const can = (await admin.query(`select distinct proname from pg_proc where pronamespace = 'checkinn'::regnamespace
+      and has_function_privilege($1, oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
+    assert.deepEqual(can, open.filter((f) => role !== 'anon' || f !== 'create_profile'));
+    for (const table of ['server_key', 'stripe_events', 'payment_state']) await assert.rejects(as(role, `select * from checkinn.${table}`), { code: '42501' });
+    await assert.rejects(as(role, "update checkinn.bookings set status = 'confirmed'"), { code: '42501' });
+    await assert.rejects(as(role, 'select stripe_url from checkinn.bookings'), { code: '42501' });
   }
-  assert.equal(await one("select rolbypassrls or rolsuper or rolcanlogin from pg_roles where rolname = 'checkinn_server'"), false);
 });
 
 test('after a failure Stripe is left alone for a while', async () => {

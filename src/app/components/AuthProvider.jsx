@@ -24,7 +24,9 @@ export default function AuthProvider({ children }) {
             // The account was deleted after 24 hours but the browser still holds its session.
             await supabase.auth.signOut({ scope: 'local' });
             setState(signedOut);
-            router.replace('/signup');
+            // Back to the same page and dates once there is a new account.
+            const here = window.location.pathname + window.location.search;
+            router.replace(here === '/' || here.startsWith('/signup') ? '/signup' : `/signup?next=${encodeURIComponent(here)}`);
             return null;
         }
         setState((old) => ({ ready: true, session, profile: data ?? old.profile }));
