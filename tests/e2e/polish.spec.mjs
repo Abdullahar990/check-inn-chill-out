@@ -1,4 +1,5 @@
 // Faults that were found by looking at the screens (ui-bugs/checkinn.md).
+import { settle } from '../checks.mjs';
 import { expect, loaded, once, sheet, start, stay, test } from './fixtures.mjs';
 
 once();
@@ -61,18 +62,17 @@ test('trips and hotels load as full-width rows, the home grid as full rows', asy
   await expect(page.locator('.skeleton')).toHaveCount(12); // fills 1, 2, 3 and 4 columns
 });
 
-test('at 320px the dates stay whole and the confirm button breaks before the brackets', async ({ page }) => {
+test('at 320px the dates stay whole and the buttons line up with the summary', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await start(page);
   await page.goto(`/Payment?id=2&in=${d.in}&out=${d.out}`);
   const dates = sheet(page).locator('.summary dd');
-  await expect(dates).toHaveCount(4);
+  await expect(dates).toHaveCount(5);
   for (const i of [0, 1]) expect(await lines(dates.nth(i))).toBe(1);
-  await expect(sheet(page).getByRole('button', { name: /Confirm/ })).toHaveCSS('text-wrap-style', 'balance');
   // A wider font than this machine's, as on Linux or Android: the dates stay inside their box.
   await page.addStyleTag({ content: '* { font-family: Verdana, sans-serif !important }' });
   const summary = await box(sheet(page).locator('.summary'));
-  expect((await box(sheet(page).getByRole('button', { name: /Confirm/ }))).x).toBeCloseTo(summary.x, 0);
+  expect((await box(sheet(page).getByRole('button', { name: 'Change dates' }))).x).toBeCloseTo(summary.x, 0);
   for (const i of [0, 1]) {
     // The text itself: a column that is too narrow lets it spill out of its own box.
     const right = await dates.nth(i).evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().right; });
@@ -86,6 +86,7 @@ test('the address pin stays beside a long address', async ({ page, db }) => {
   await page.goto('/Details?id=1');
   const address = sheet(page).locator('.sheet-copy p').first();
   await expect(address).toContainText('Wales');
+  await settle(page);
   const pin = await box(address.locator('svg'));
   const top = (await box(address)).y;
   expect(pin.y - top).toBeLessThan(10);
@@ -100,10 +101,10 @@ test('the trip title sits as close to its details as the other lines do', async 
   await start(page);
   db.book([...db.profiles.keys()][0], 2, d.in, d.out);
   await page.goto('/UserInfo');
-  const title = await box(page.locator('.trip h2'));
-  const place = await box(page.locator('.trip .place'));
+  const title = await box(page.locator('.trip h3'));
+  const place = await box(page.locator('.trip .place').first());
   expect(place.y - (title.y + title.height)).toBeLessThanOrEqual(12);
-  expect((await box(page.locator('.trip h2 a'))).height).toBeGreaterThanOrEqual(44);
+  expect((await box(page.locator('.trip h3 a'))).height).toBeGreaterThanOrEqual(44);
   expect(title.height).toBeLessThan(40);
 });
 

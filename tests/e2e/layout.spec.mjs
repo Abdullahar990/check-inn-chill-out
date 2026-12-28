@@ -1,6 +1,6 @@
 import { expectAccessible, expectLayout, expectLinks, expectTouchTargets, WIDTHS } from '../checks.mjs';
 import { LONG_HOTEL, LONG_NAME } from './fake-supabase.mjs';
-import { expect, loaded, once, sheet, start, stay, test } from './fixtures.mjs';
+import { expect, loaded, once, payNow, sheet, start, stay, test } from './fixtures.mjs';
 
 once();
 test.use({ dbOptions: { longHotel: true } });
@@ -9,10 +9,9 @@ const d = stay();
 const trip = async (page, db) => {
   await start(page, { name: LONG_NAME });
   await page.goto(`/Payment?id=100&in=${d.in}&out=${d.out}`);
-  await sheet(page).getByRole('button', { name: /Confirm/ }).click();
-  await expect(page).toHaveURL('/UserInfo');
+  await payNow(page);
+  await page.goto('/UserInfo');
   await expect(page.locator('.trip')).toBeVisible();
-  await expect(page.locator('.toast')).toHaveAttribute('hidden', '', { timeout: 6000 });
 };
 const owner = async (page, db) => {
   await start(page, { name: LONG_NAME, role: 'owner' });
@@ -28,7 +27,35 @@ const SCREENS = {
   home: async (page) => { await page.goto('/'); await loaded(page); },
   menu: async (page) => { await page.goto('/'); await loaded(page); await page.getByRole('button', { name: 'Display options' }).click(); },
   'hotel sheet': async (page) => { await page.goto('/Details?id=100'); await expect(sheet(page)).toContainText('total'); },
-  'confirm sheet': async (page) => { await start(page, { name: LONG_NAME }); await page.goto(`/Payment?id=100&in=${d.in}&out=${d.out}`); await expect(sheet(page)).toContainText('Total'); },
+  'dates sheet': async (page) => { await page.goto('/'); await page.getByRole('button', { name: /^Dates/ }).click(); await sheet(page).getByText('Type the dates instead').click(); },
+  'filter sheet': async (page) => { await page.goto('/'); await loaded(page); await page.getByRole('button', { name: 'Filters' }).click(); await expect(sheet(page)).toBeVisible(); },
+  'calendar with sold-out days': async (page, db) => {
+    for (let i = 0; i < 2; i++) db.book(null, 3, stay(14).in, stay(17).in);
+    await page.goto(`/Details?id=3&in=${d.in}&out=${d.out}`);
+    await sheet(page).getByRole('button', { name: /dates$/ }).click();
+    await expect(sheet(page).locator('.legend')).toBeVisible();
+  },
+  'no room, with offers': async (page, db) => {
+    for (let i = 0; i < 4; i++) db.hold(null, 100, d.in, d.out);
+    await page.goto(`/Details?id=100&in=${d.in}&out=${d.out}`);
+    await expect(sheet(page).locator('.offers .btn').first()).toBeVisible();
+  },
+  'review with a problem': async (page, db) => {
+    await start(page, { name: LONG_NAME });
+    await page.goto(`/Payment?id=100&in=${d.in}&out=${d.out}`);
+    db.refuse('price_changed', { total: 1234 });
+    await sheet(page).getByRole('button', { name: /^Pay \$/ }).click();
+    await expect(sheet(page).getByRole('alert')).toBeVisible();
+  },
+  booking: async (page) => { await start(page, { name: LONG_NAME }); await page.goto(`/Payment?id=100&in=${d.in}&out=${d.out}`); await payNow(page); },
+  'unfinished payment': async (page, db) => {
+    await start(page, { name: LONG_NAME });
+    db.hold([...db.profiles.keys()][0], 100, d.in, d.out);
+    await page.goto('/UserInfo');
+    await page.getByRole('link', { name: /Finish payment/ }).click();
+    await expect(page.locator('.countdown')).toBeVisible();
+  },
+  'review sheet': async (page) => { await start(page, { name: LONG_NAME }); await page.goto(`/Payment?id=100&in=${d.in}&out=${d.out}`); await expect(sheet(page)).toContainText('Total'); },
   signup: async (page) => { await page.goto('/signup'); await expect(page.getByLabel('Username')).toBeVisible(); },
   trips: trip,
   'cancel sheet': async (page, db) => { await trip(page, db); await press('Cancel booking')(page); },
@@ -40,6 +67,8 @@ const SCREENS = {
 };
 
 for (const [name, open] of Object.entries(SCREENS)) {
+  test.describe(() => {
+  if (name === 'review with a problem') test.use({ allow: /409/ }); // refused on purpose
   test(`${name}: layout at every width and touch targets`, async ({ page, db }) => {
     await open(page, db);
     for (const width of WIDTHS) {
@@ -55,6 +84,7 @@ for (const [name, open] of Object.entries(SCREENS)) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await expectAccessible(page);
     }
+  });
   });
 }
 

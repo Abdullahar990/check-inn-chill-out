@@ -1,25 +1,55 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, Coffee, CookingPot, Dumbbell, MapPin, Phone, Sparkles, Wifi } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Coffee, CookingPot, Dumbbell, MapPin, Phone, Sparkles, Wifi } from 'lucide-react';
 import Sheet from './Sheet';
 import Gate from './Gate';
 import { useAuth } from './AuthProvider';
-import { useToast } from './Toast';
-import { AsleepNote, ErrorNote } from './States';
+import Calendar from './Calendar';
+import Checkout, { Offers } from './Checkout';
+import { AsleepNote } from './States';
 import { supabase, errorText } from '../../lib/supabase';
 import { ASLEEP_NOTE, loadHotels } from '../../lib/hotels';
 import { useLoad } from '../../lib/useLoad';
-import { MAX_NIGHTS, addDays, firstNight, isDate, nights, stayError, totalPrice } from '../../lib/dates';
+import { addDays, firstNight, isDate, nights, stayError, totalPrice } from '../../lib/dates';
 import { closeSheet, openSheet, replaceSheet } from '../../lib/sheetHistory';
-import { plainDate, plainNights, plainRooms } from '../../lib/view';
-import { photoFor } from '../../data/photos';
+import { messageFor } from '../../lib/messages';
+import { plainMoney, plainNights, plainRooms, shortStay } from '../../lib/view';
+import { photosFor } from '../../data/photos';
 
 const FACILITIES = {
     wifi: ['Wifi', Wifi], spa: ['Spa', Sparkles], food: ['Food', Coffee],
     telephone: ['Telephone', Phone], gym: ['Gym', Dumbbell], kitchen: ['Kitchen', CookingPot],
 };
+
+// The photos in a strip that scrolls sideways, by touch, keyboard or the two buttons.
+function Gallery({ photos }) {
+    const strip = useRef(null);
+    const [at, setAt] = useState(0);
+    const go = (i) => {
+        const el = strip.current;
+        el.scrollTo({ left: i * el.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
+    const many = photos.length > 1;
+    return (
+        <div className="gallery" role="group" aria-label="Photos">
+            <div ref={strip} className="gallery-strip" tabIndex={many ? 0 : undefined} role={many ? 'region' : undefined} aria-label={many ? 'Photo strip' : undefined}
+                onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+                {photos.map((photo, i) => (
+                    <div key={photo.src} className="sheet-photo"><Image src={photo.src} alt={photo.alt} fill loading={i ? 'lazy' : 'eager'} sizes="(max-width: 600px) 100vw, 536px" /></div>
+                ))}
+            </div>
+            {many && (
+                <div className="gallery-bar">
+                    <button type="button" className="icon-btn" aria-label="Previous photo" disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft className="icon" aria-hidden="true" /></button>
+                    <span role="status">Photo {at + 1} of {photos.length}</span>
+                    <button type="button" className="icon-btn" aria-label="Next photo" disabled={at === photos.length - 1} onClick={() => go(at + 1)}><ChevronRight className="icon" aria-hidden="true" /></button>
+                </div>
+            )}
+        </div>
+    );
+}
 
 function Booking({ hotel, asleep }) {
     const params = useSearchParams();
@@ -29,12 +59,24 @@ function Booking({ hotel, asleep }) {
     const fromUrl = (key, fallback) => (isDate(params.get(key)) ? params.get(key) : fallback);
     const [checkIn, setCheckIn] = useState(() => fromUrl('in', addDays(first, 1)));
     const [checkOut, setCheckOut] = useState(() => fromUrl('out', addDays(first, 2)));
-    const from = isDate(checkIn) ? checkIn : first;
     const invalid = stayError(checkIn, checkOut);
+    const [picking, setPicking] = useState(!!invalid);
 
-    const load = useCallback(async () => (invalid || asleep ? {} : supabase
-        .rpc('rooms_free', { p_hotel: hotel.id, p_in: checkIn, p_out: checkOut })), [hotel.id, asleep, invalid, checkIn, checkOut]);
-    const [free] = useLoad(load);
+    const load = useCallback(async () => {
+        if (invalid || asleep) return {};
+        const stay = { p_hotel: hotel.id, p_in: checkIn, p_out: checkOut };
+        const free = await supabase.rpc('rooms_free', stay);
+        // Somebody may only be paying for the last room.
+        const until = free.data === 0 ? (await supabase.rpc('held_until', stay)).data : null;
+        return { ...free, until };
+    }, [hotel.id, asleep, invalid, checkIn, checkOut]);
+    const [free, reload] = useLoad(load);
+
+    // Sold-out nights of the month on screen and the next one.
+    const [month, setMonth] = useState(`${(isDate(checkIn) ? checkIn : first).slice(0, 7)}-01`);
+    const loadNights = useCallback(async () => (picking && !asleep
+        ? supabase.rpc('sold_out_nights', { p_hotel: hotel.id, p_from: month, p_to: addDays(month, 61) }) : {}), [hotel.id, asleep, picking, month]);
+    const [nightsGone] = useLoad(loadNights);
 
     // The chosen dates stay in the URL, so the link can be shared.
     const choose = (a, b) => {
@@ -49,80 +91,28 @@ function Booking({ hotel, asleep }) {
         else router.push(`/signup?next=${encodeURIComponent(`/Details?${stay}`)}`);
     };
 
+    const none = free?.data === 0;
     return (
         <>
-            <div className="fields">
-                <label>Check-in
-                    <input type="date" value={checkIn} min={first} max={addDays(first, 365)} onChange={(e) => choose(e.target.value, checkOut)} />
-                </label>
-                <label>Check-out
-                    <input type="date" value={checkOut} min={addDays(from, 1)} max={addDays(from, MAX_NIGHTS)} onChange={(e) => choose(checkIn, e.target.value)} />
-                </label>
-            </div>
+            <button type="button" className="date-button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+                <CalendarDays className="icon" aria-hidden="true" />
+                <span>{invalid ? 'Choose your dates' : `${shortStay(checkIn, checkOut)}, ${plainNights(nights(checkIn, checkOut))}`}</span>
+                <span className="btn-like">{picking ? 'Close' : 'Change'}<span className="sr-only"> dates</span></span>
+            </button>
+            {picking && <Calendar checkIn={checkIn} checkOut={checkOut} onChange={choose} onMonth={setMonth} soldOut={new Set(nightsGone?.data ?? [])} />}
             {/* A sleeping database is already reported above. */}
             {(invalid || !asleep) && (
                 <div className="quote" role="status">
                     {invalid || (!free ? 'Checking free rooms...'
-                        : free.error ? errorText(free.error)
-                            : <><span>{free.data} of {plainRooms(hotel.room_count)} free</span><strong>{plainNights(nights(checkIn, checkOut))}, total ${totalPrice(hotel.price_usd, checkIn, checkOut)}</strong></>)}
+                        : free.error ? <>{errorText(free.error)} <button type="button" className="btn btn-plain" onClick={reload}>Try again</button></>
+                            : none ? (free.until ? messageFor({ code: 'last_room_held', free_at: free.until }) : 'No room is free on these dates.')
+                                : <><span>{free.data} of {plainRooms(hotel.room_count)} free</span><strong>{plainNights(nights(checkIn, checkOut))}, total {plainMoney(totalPrice(hotel.price_usd, checkIn, checkOut))}</strong></>)}
                 </div>
             )}
-            <div className="sheet-actions">
+            {none && !invalid && <Offers hotel={hotel} checkIn={checkIn} checkOut={checkOut} onDates={choose} />}
+            {(!none || invalid) && <div className="sheet-actions">
                 <button type="button" className="btn btn-primary" onClick={reserve} disabled={!ready || asleep || !!invalid || !free?.data}>Reserve</button>
-            </div>
-        </>
-    );
-}
-
-function Confirm({ hotel, asleep }) {
-    const params = useSearchParams();
-    const router = useRouter();
-    const toast = useToast();
-    const checkIn = params.get('in') ?? '';
-    const checkOut = params.get('out') ?? '';
-    const invalid = stayError(checkIn, checkOut);
-    const [error, setError] = useState('');
-    const [busy, setBusy] = useState(false);
-    const change = () => {
-        if (window.history.state?.sheet > 1) window.history.back();
-        else replaceSheet(`/Details?id=${hotel.id}&in=${checkIn}&out=${checkOut}`);
-    };
-    const back = <button type="button" className="btn btn-plain" onClick={change}><ChevronLeft className="icon" aria-hidden="true" />Change dates</button>;
-
-    if (invalid) return <div className="sheet-copy"><p role="alert">{invalid}</p>{back}</div>;
-
-    const confirmBooking = async () => {
-        setBusy(true);
-        setError('');
-        const { error: failed } = await supabase.rpc('book_hotel', { p_hotel: hotel.id, p_in: checkIn, p_out: checkOut });
-        if (failed) {
-            setError(errorText(failed));
-            setBusy(false);
-            return;
-        }
-        toast('Booked. It is in your trips.');
-        router.replace('/UserInfo');
-    };
-
-    return (
-        <>
-            <dl className="summary">
-                <dt>Check-in</dt><dd>{plainDate(checkIn)}</dd>
-                <dt>Check-out</dt><dd>{plainDate(checkOut)}</dd>
-                <dt>Nights</dt><dd>{nights(checkIn, checkOut)}</dd>
-                <dt>Total</dt><dd>${totalPrice(hotel.price_usd, checkIn, checkOut)}</dd>
-            </dl>
-            <div className="sheet-copy">
-                <p>Simulated payment. No card details are asked for or stored.</p>
-                {asleep && <AsleepNote>{ASLEEP_NOTE}</AsleepNote>}
-                {error && <ErrorNote>{error}</ErrorNote>}
-            </div>
-            <div className="sheet-actions">
-                {back}
-                <button type="button" className="btn btn-primary" onClick={confirmBooking} disabled={busy || asleep}>
-                    {busy ? 'Booking...' : 'Confirm booking (no payment)'}
-                </button>
-            </div>
+            </div>}
         </>
     );
 }
@@ -132,10 +122,9 @@ function HotelView({ id, confirming }) {
     const load = useCallback(() => loadHotels(id), [id]);
     const [result, reload] = useLoad(load);
     const hotel = result?.hotels?.[0];
-    const photo = hotel && photoFor(hotel);
     const close = () => closeSheet(router, '/');
 
-    const title = hotel ? (confirming ? 'Confirm your stay' : hotel.name)
+    const title = hotel ? (confirming ? 'Review your stay' : hotel.name)
         : !result ? 'Loading hotel...' : result.failed ? 'The hotel could not be loaded' : 'Hotel not found';
 
     return (
@@ -145,10 +134,10 @@ function HotelView({ id, confirming }) {
             {result && !result.failed && !hotel && <div className="sheet-actions"><button type="button" className="btn btn-primary" onClick={close}>Back to hotels</button></div>}
             {hotel && !confirming && (
                 <>
-                    <div className="sheet-photo"><Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 600px) 100vw, 536px" /></div>
+                    <Gallery key={hotel.id} photos={photosFor(hotel)} />
                     <div className="sheet-copy">
                         <p><MapPin className="icon" aria-hidden="true" />{hotel.location}</p>
-                        <p>${hotel.price_usd} a night</p>
+                        <p>{plainMoney(hotel.price_usd)} a night</p>
                         <ul className="facilities" aria-label="What this place offers">
                             {hotel.facilities.map((key) => {
                                 const [label, Icon] = FACILITIES[key];
@@ -163,14 +152,14 @@ function HotelView({ id, confirming }) {
             {hotel && confirming && (
                 <>
                     <div className="sheet-copy"><p><strong>{hotel.name}</strong></p><p>{hotel.location}</p></div>
-                    <Gate><Confirm hotel={hotel} asleep={result.asleep} /></Gate>
+                    <Gate><Checkout hotel={hotel} asleep={result.asleep} /></Gate>
                 </>
             )}
         </Sheet>
     );
 }
 
-// The URL drives the sheet: /Details?id= shows a hotel, /Payment?id=&in=&out= confirms a stay.
+// The URL drives the sheet: /Details?id= shows a hotel, /Payment?id=&in=&out= reviews and pays for a stay.
 export default function HotelSheet() {
     const pathname = usePathname();
     const id = useSearchParams().get('id') ?? '';

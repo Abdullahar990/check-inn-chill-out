@@ -11,10 +11,9 @@ import { useAuth } from './AuthProvider';
 import { supabase, errorText } from '../../lib/supabase';
 import { useLoad } from '../../lib/useLoad';
 import { closeSheet, openSheet } from '../../lib/sheetHistory';
-import { CATEGORIES, isAsleep, plainRooms, plainStay } from '../../lib/view';
+import { utcToday } from '../../lib/dates';
+import { CATEGORIES, FACILITIES, isAsleep, plainMoney, plainPayment, plainRooms, plainStay, tripGroup } from '../../lib/view';
 import { byPath, photoFor } from '../../data/photos';
-
-const FACILITIES = { wifi: 'Wifi', spa: 'Spa', food: 'Food', telephone: 'Telephone', gym: 'Gym', kitchen: 'Kitchen' };
 
 function AddSheet({ onSaved, onClose }) {
     const [error, setError] = useState('');
@@ -111,8 +110,31 @@ function EditSheet({ hotel, onSaved, onClose }) {
     );
 }
 
-function HotelRow({ hotel, stays, onEdit, onDelete }) {
+const sum = (stays) => stays.reduce((all, stay) => all + stay.total_usd, 0);
+
+function Stays({ title, stays, empty }) {
+    return (
+        <>
+            <h3>{title}</h3>
+            {stays.length === 0 && <p className="muted">{empty}</p>}
+            <ul className="stay-list">
+                {stays.map((stay) => (
+                    <li key={stay.id}>
+                        <strong>{stay.guest_name}</strong>, room {stay.rooms.number}. {plainStay(stay.check_in, stay.check_out)}, {plainMoney(stay.total_usd)}. {stay.status === 'held' ? 'Being paid' : stay.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}. {stay.status !== 'held' && `${plainPayment(stay.payment_status)}.`}
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
+function HotelRow({ hotel, stays, onEdit, onDelete, onBookable }) {
     const photo = photoFor(hotel);
+    const today = utcToday();
+    const booked = stays.filter((stay) => stay.status === 'confirmed');
+    const tonight = booked.filter((stay) => stay.check_in <= today && stay.check_out > today);
+    const coming = stays.filter((stay) => stay.check_in > today && tripGroup(stay, today) === 'upcoming');
+    const paid = (kind) => plainMoney(sum(booked.filter((stay) => stay.payment_status === kind)));
     return (
         <li className="row-card">
             <span className="card-photo">
@@ -120,20 +142,19 @@ function HotelRow({ hotel, stays, onEdit, onDelete }) {
             </span>
             <div className="row-body">
                 <h2>{hotel.name}</h2>
-                <p className="muted">{hotel.location}, ${hotel.price_usd} a night, {plainRooms(hotel.room_count)}</p>
+                <p className="muted">{hotel.location}, {plainMoney(hotel.price_usd)} a night, {plainRooms(hotel.room_count)}</p>
+                {!hotel.bookable && <p><strong>Not taking bookings.</strong> Stays that are booked go on as planned.</p>}
                 <div className="links">
                     <button type="button" className="btn btn-plain" onClick={onEdit}><Pencil className="icon" aria-hidden="true" />Edit<span className="sr-only"> {hotel.name}</span></button>
+                    <button type="button" className="btn btn-plain" onClick={onBookable}>{hotel.bookable ? 'Stop taking bookings' : 'Take bookings again'}<span className="sr-only"> for {hotel.name}</span></button>
                     <button type="button" className="btn btn-plain" onClick={onDelete}><Trash2 className="icon" aria-hidden="true" />Delete<span className="sr-only"> {hotel.name}</span></button>
                 </div>
-                <h3>Stays</h3>
-                {stays.length === 0 && <p className="muted">No stays yet.</p>}
-                <ul className="stay-list">
-                    {stays.map((stay) => (
-                        <li key={stay.id}>
-                            <strong>{stay.guest_name}</strong>, room {stay.rooms.number}. {plainStay(stay.check_in, stay.check_out)}, ${stay.total_usd}, {stay.status}.
-                        </li>
-                    ))}
-                </ul>
+                <dl className="facts">
+                    <dt>Test payments</dt><dd>{paid('paid')}</dd>
+                    <dt>Demo payments</dt><dd>{paid('simulated')}</dd>
+                </dl>
+                <Stays title="Staying tonight" stays={tonight} empty="Nobody tonight." />
+                <Stays title="Upcoming stays" stays={coming} empty="No stays yet." />
             </div>
         </li>
     );
@@ -146,13 +167,13 @@ function Hotels() {
     const adding = usePathname() === '/AddHotel';
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);
-    const [error, setError] = useState('');
+    const [error, setError] = useState(null);
     const load = useCallback(async () => {
         const signal = AbortSignal.timeout(7000);
         const [hotels, stays] = await Promise.all([
             supabase.from('hotels').select('*').eq('owner_id', userId).order('id').abortSignal(signal),
             supabase.from('bookings')
-                .select('id, guest_name, check_in, check_out, total_usd, status, rooms!inner(number, hotel_id, hotels!inner(owner_id))')
+                .select('id, guest_name, check_in, check_out, total_usd, status, payment_status, hold_expires_at, rooms!inner(number, hotel_id, hotels!inner(owner_id))')
                 .eq('rooms.hotels.owner_id', userId).order('check_in').abortSignal(signal),
         ]);
         const bad = hotels.error ? hotels : stays;
@@ -167,9 +188,14 @@ function Hotels() {
     };
     const remove = async () => {
         const { error: failed } = await supabase.from('hotels').delete().eq('id', deleting.id);
-        setError(failed ? errorText(failed) : '');
+        setError(failed ? { text: errorText(failed), hotel: failed.details === 'has_stays' && deleting.bookable ? deleting : null } : null);
         setDeleting(null);
         if (!failed) saved('Hotel deleted.');
+    };
+    const setBookable = async (hotel, bookable) => {
+        const { error: failed } = await supabase.from('hotels').update({ bookable }).eq('id', hotel.id);
+        setError(failed ? { text: errorText(failed) } : null);
+        if (!failed) saved(bookable ? 'Taking bookings again.' : 'No new bookings from now on.');
     };
 
     // The list stays on screen while it reloads after a change.
@@ -188,7 +214,7 @@ function Hotels() {
         return (
             <ul className="row-list">
                 {result.hotels.map((hotel) => (
-                    <HotelRow key={hotel.id} hotel={hotel} onEdit={() => setEditing(hotel)} onDelete={() => setDeleting(hotel)}
+                    <HotelRow key={hotel.id} hotel={hotel} onEdit={() => setEditing(hotel)} onBookable={() => setBookable(hotel, !hotel.bookable)} onDelete={() => setDeleting(hotel)}
                         stays={result.stays.filter((stay) => stay.rooms.hotel_id === hotel.id)} />
                 ))}
             </ul>
@@ -198,7 +224,12 @@ function Hotels() {
     return (
         <>
             <button type="button" className="btn btn-primary add" onClick={() => openSheet('/AddHotel')}><Plus className="icon" aria-hidden="true" />Add hotel</button>
-            {error && <ErrorNote>{error}</ErrorNote>}
+            {error && (
+                <ErrorNote>
+                    <p>{error.text}</p>
+                    {error.hotel && <button type="button" className="btn btn-primary" onClick={() => setBookable(error.hotel, false)}>Stop taking bookings</button>}
+                </ErrorNote>
+            )}
             {content()}
             {adding && (
                 <AddSheet onClose={() => closeSheet(router, '/owner')}
@@ -208,7 +239,7 @@ function Hotels() {
             {deleting && (
                 <ConfirmSheet title="Delete this hotel?" action="Delete hotel" onConfirm={remove} onClose={() => setDeleting(null)}>
                     <p>{deleting.name}</p>
-                    <p>Its stays are deleted with it.</p>
+                    <p>A hotel with paid or upcoming stays cannot be deleted.</p>
                 </ConfirmSheet>
             )}
         </>

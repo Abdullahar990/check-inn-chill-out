@@ -1,7 +1,15 @@
 import { expectBlur, expectGlassContrast, expectNoticeClear, expectScrollbars, expectSheetKeyboard, withoutBackdropFilter } from '../checks.mjs';
-import { expect, card, loaded, sheet, start, stay, test } from './fixtures.mjs';
+import { card, expect, loaded, payNow, sheet, start, stay, test } from './fixtures.mjs';
 
 const d = stay();
+
+// A message appears after a booking was cancelled. The hidden toast counts as visible too, so the words are checked.
+async function toast(page) {
+  await payNow(page);
+  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await sheet(page).getByRole('button', { name: 'Cancel booking' }).click();
+  await expect(page.locator('.toast')).toHaveText('Booking cancelled.');
+}
 
 for (const colorScheme of ['light', 'dark']) {
   test(`${colorScheme}: text keeps its contrast on the bars, search, cities and menu`, async ({ page, viewport }) => {
@@ -34,10 +42,9 @@ for (const colorScheme of ['light', 'dark']) {
     await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 3200 ? 0 : later(f, ms, ...a)); });
     await signedIn(page);
     await page.goto(`/Payment?id=2&in=${d.in}&out=${d.out}`);
-    await expect(sheet(page)).toContainText('Simulated payment');
+    await expect(sheet(page)).toContainText('Test payment.');
     await expectGlassContrast(page, 'dialog.sheet');
-    await sheet(page).getByRole('button', { name: /Confirm/ }).click();
-    await expect(page.locator('.toast')).toHaveText('Booked. It is in your trips.'); // the hidden toast still counts as visible
+    await toast(page);
     await expectGlassContrast(page, '.toast');
   });
 
@@ -88,8 +95,7 @@ for (const colorScheme of ['light', 'dark']) {
       await expectBlur(page, 'dialog.sheet');
     }
     await page.goto(`/Payment?id=3&in=${d.in}&out=${d.out}`);
-    await sheet(page).getByRole('button', { name: /Confirm/ }).click();
-    await expect(page.locator('.toast')).toHaveText('Booked. It is in your trips.');
+    await toast(page);
     await expectBlur(page, '.toast');
   });
 }
@@ -178,9 +184,7 @@ async function book(page) {
   await loaded(page);
   await card(page, 'Paulista Rooms').click();
   await sheet(page).getByRole('button', { name: 'Reserve' }).click();
-  await sheet(page).getByRole('button', { name: /Confirm/ }).click();
-  await expect(page).toHaveURL('/UserInfo');
-  await expect(page.locator('.trip')).toContainText('Confirmed');
+  await payNow(page);
 }
 const solid = (page) => page.getByRole('banner').evaluate((el) => {
   const s = getComputedStyle(el);

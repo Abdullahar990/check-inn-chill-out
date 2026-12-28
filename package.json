@@ -7,22 +7,29 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test tests/dates.test.mjs tests/nextPath.test.mjs tests/view.test.mjs",
+    "test": "node --test tests/dates.test.mjs tests/nextPath.test.mjs tests/view.test.mjs tests/messages.test.mjs",
     "test:e2e": "playwright test",
-    "test:rls": "node --env-file=.env.local --test tests/rls.test.mjs"
+    "test:rls": "node --env-file=.env.local --test tests/rls.test.mjs",
+    "test:db": "node --test --test-concurrency=1 tests/db/*.test.mjs",
+    "test:api": "node --env-file=.env.local --test tests/api/*.test.mjs",
+    "server-key": "node scripts/server-key.mjs",
+    "stripe:renew": "node scripts/stripe-renew.mjs",
+    "sandbox": "node scripts/sandbox.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^0.501.0",
     "next": "^16.5.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "stripe": "^23.4.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "eslint": "^9",
-    "eslint-config-next": "^16.5.3"
+    "eslint-config-next": "^16.5.3",
+    "pg": "^8.23.1"
   },
   "engines": {
     "node": "26.x"

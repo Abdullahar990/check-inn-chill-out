@@ -9,7 +9,7 @@ test('white hero text reads at 4.5:1 over the photo', async ({ page }) => {
     await page.goto('/');
     await loaded(page);
     await page.locator('.hero img').evaluate((img) => img.decode());
-    const boxes = await page.evaluate(() => [...document.querySelectorAll('.hero h1, .hero .wrap > p:not(.hero-error)')].flatMap((e) => {
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('.hero h1, .hero .wrap > p')].flatMap((e) => {
       const range = document.createRange();
       range.selectNodeContents(e);
       return [...range.getClientRects()].map((r) => [r.x, r.y, r.width, r.height]);

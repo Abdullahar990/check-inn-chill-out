@@ -40,6 +40,22 @@ export const stay = (from = 10, to = 12) => {
   return { in: day(from), out: day(to) };
 };
 
+// Types both dates into the calendar of an open sheet.
+export async function setDates(page, { in: from, out: to }) {
+  const type = sheet(page).getByText('Type the dates instead'), open = sheet(page).locator('.date-button');
+  await expect(type.or(open).first()).toBeVisible();
+  if (!await type.isVisible()) await open.click();
+  if (!await sheet(page).getByLabel('Check-in').isVisible()) await type.click();
+  await sheet(page).getByLabel('Check-in').fill(from);
+  await sheet(page).getByLabel('Check-out').fill(to);
+}
+// From the review step over the payment page to the booking.
+export async function payNow(page) {
+  await sheet(page).getByRole('button', { name: /^Pay \$/ }).click();
+  await page.getByRole('link', { name: 'Pay now' }).click();
+  await expect(page.getByRole('heading', { name: 'You are booked' })).toBeVisible();
+}
+
 export const loaded = (page) => expect(page.locator('.grid .card').first()).toBeVisible();
 
 export const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true }).filter({ visible: true });

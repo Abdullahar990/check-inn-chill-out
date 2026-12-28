@@ -1,4 +1,4 @@
-// The two real journeys against the Supabase that CI starts from supabase/migrations. Never the live one.
+// The owner's real journey against the Supabase that CI starts from supabase/migrations. Never the live one.
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { watch } from '../checks.mjs';
@@ -7,7 +7,7 @@ const env = existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : '';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? env.match(/^NEXT_PUBLIC_SUPABASE_URL=["']?([^"'\n]*)/m)?.[1] ?? '';
 const LOCAL = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/;
 
-// One anonymous sign-in each, on two viewports: four per CI job, under the limit of 30 an hour.
+// With pay.spec.mjs five anonymous sign-ins per CI job, under the limit of 30 an hour. The guest's journey is there.
 test.describe('@db', () => {
   test.skip(!LOCAL.test(url), 'needs a local Supabase');
   let healthy;
@@ -26,19 +26,6 @@ test.describe('@db', () => {
     await expect(page).not.toHaveURL(/signup/);
   }
   const sheet = (page) => page.locator('dialog.sheet');
-
-  test('a guest books and cancels', async ({ page }) => {
-    await start(page, 'CI Guest', 'guest');
-    await page.getByRole('link', { name: /Atlantic Shore Inn/ }).click();
-    await sheet(page).getByRole('button', { name: 'Reserve' }).click();
-    await sheet(page).getByRole('button', { name: /Confirm/ }).click();
-    await expect(page).toHaveURL('/UserInfo');
-    const trip = page.locator('.trip');
-    await expect(trip).toContainText('Confirmed');
-    await trip.getByRole('button', { name: 'Cancel booking' }).click();
-    await sheet(page).getByRole('button', { name: 'Cancel booking' }).click();
-    await expect(trip).toContainText('Cancelled');
-  });
 
   test('an owner adds, edits and deletes a hotel', async ({ page }) => {
     await start(page, 'CI Owner', 'owner');

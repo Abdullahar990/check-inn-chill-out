@@ -9,7 +9,7 @@ import { setTheme, watchTheme } from '../../lib/theme';
 import { CATEGORIES } from '../../lib/view';
 import { isSheetPath } from '@/lib/sheetHistory';
 
-const SECTIONS = { '/UserInfo': 'trips', '/EditInfo': 'account', '/owner': 'hotels', '/AddHotel': 'hotels', '/signup': 'account' };
+const SECTIONS = { '/UserInfo': 'trips', '/Booking': 'trips', '/EditInfo': 'account', '/owner': 'hotels', '/AddHotel': 'hotels', '/signup': 'account' };
 
 function DisplayMenu({ buttonRef, open, onClose }) {
     const ref = useRef(null);
